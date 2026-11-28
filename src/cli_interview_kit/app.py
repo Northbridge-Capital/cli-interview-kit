@@ -166,6 +166,7 @@ class App(FrozenModel):
             document = command.interview.document(
                 command_line, [option.describe() for option in command.options]
             )
+            document["annotations"] = dict(command.annotations)
             _ = sys.stdout.write(json.dumps(document, indent=2) + "\n")
             return
         interaction = Interaction.resolve(

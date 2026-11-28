@@ -8,6 +8,7 @@ meaning or was removed.
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
@@ -71,3 +72,21 @@ def test_validators_are_named() -> None:
 
     document = Interview(questions=(question("name", validator=identifier),)).document("t", [])
     assert document["questions"][0]["validator"] == "identifier"
+
+
+def test_annotations_are_stored_and_listed_but_not_interpreted(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from cli_interview_kit import App, Command
+
+    command = Command(
+        name="deploy",
+        help="Deploy.",
+        interview=Interview(questions=(question("env"),)),
+        annotations={"myapp.agent": "hand-off"},
+        run=lambda invocation: None,
+    )
+    assert Command(name="plain", help="Plain.", run=lambda i: None).annotations == {}
+    app = App(name="myapp", description="d", version="1", commands=(command,))
+    assert app.main(["deploy", "--questions"]) == 0
+    assert json.loads(capsys.readouterr().out)["annotations"] == {"myapp.agent": "hand-off"}
