@@ -1,4 +1,4 @@
-"""The suggestion prompt: listing, highlighting, completing and validating."""
+"""The free-text prompt with suggestions under the input."""
 
 from __future__ import annotations
 
@@ -6,9 +6,21 @@ from typing import TypedDict, Unpack
 
 import pytest
 from conftest import CTRL_C, DOWN, ENTER, TAB, UP, Keys
+from helpers import answers_of, question
 
 from cli_interview_kit import Console, Validator
 from cli_interview_kit._suggest import MAX_SHOWN, _State
+
+
+def test_up_wraps_to_the_last_suggestion(terminal: Keys) -> None:
+    answers = answers_of(
+        UP + ENTER,
+        terminal,
+        question("owner", suggestions_from="owners"),
+        choices={"owners": lambda _a, _i: ["platform", "data", "web"]},
+    )
+    assert answers == {"owner": "web"}
+
 
 OWNERS = ["platform", "data", "web", "data"]
 

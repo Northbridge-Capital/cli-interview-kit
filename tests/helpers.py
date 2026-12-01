@@ -46,3 +46,17 @@ def app(
         run=run or Recorder(),
     )
     return App(name="tool", description="A tool.", version="1.2.3", commands=(command,))
+
+
+def answers_of(
+    keys_typed: str,
+    keys: Callable[..., None],
+    *questions: Any,
+    argv: tuple[str, ...] = (),
+    **interview: Any,
+) -> dict[str, Any]:
+    """Type some keys at the fake terminal, run the questions, and return the answers."""
+    recorder = Recorder()
+    keys(keys_typed)
+    assert app(*questions, run=recorder, **interview).main(["go", *argv]) == 0
+    return recorder.answers

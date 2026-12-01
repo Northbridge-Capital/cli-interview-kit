@@ -1,4 +1,4 @@
-"""Help and usage output."""
+"""The rich-rendered help and usage output."""
 
 from __future__ import annotations
 
