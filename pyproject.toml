@@ -43,10 +43,11 @@ Changelog = "https://github.com/Northbridge-Capital/cli-interview-kit/blob/main/
 
 [dependency-groups]
 dev = [
+  "mypy>=1.19",
   "pytest>=9.0",
   "pytest-cov>=7.0",
+  "pytest-xdist>=3.8",
   "ruff>=0.14",
-  "basedpyright>=1.18",
 ]
 docs = [
     "myst-parser>=5.2.0",
@@ -69,12 +70,28 @@ line-length = 100
 target-version = "py311"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "DTZ", "S", "SIM", "PT", "RUF", "C4", "PIE", "D"]
+select = [
+  "E",    # pycodestyle errors
+  "F",    # pyflakes: undefined names, unused imports
+  "W",    # pycodestyle warnings
+  "I",    # import order
+  "B",    # bugbear: likely bugs
+  "UP",   # pyupgrade: syntax of the oldest supported Python
+  "DTZ",  # datetimes without a timezone
+  "S",    # bandit: security
+  "SIM",  # simplifications
+  "PT",   # pytest style
+  "RUF",  # ruff's own rules
+  "C4",   # comprehensions
+  "PIE",  # unnecessary code
+  "D",    # pydocstyle, NumPy convention below
+]
 
 [tool.ruff.lint.pydocstyle]
 convention = "numpy"
 
 [tool.ruff.lint.per-file-ignores]
+# Tests: no docstring sections, assert is the point, and the README test runs its example (exec).
 "tests/**/*.py" = ["D", "S101", "S102"]
 
 [tool.ruff.format]
@@ -84,15 +101,21 @@ line-ending = "lf"
 addopts = "-q"
 filterwarnings = ["error"]
 testpaths = ["tests"]
+# The example app is imported by the tests by name.
 pythonpath = ["examples"]
 
 [tool.coverage.run]
 source = ["src/cli_interview_kit"]
 branch = true
 
-[tool.basedpyright]
-include = ["src", "tests", "examples"]
-typeCheckingMode = "standard"
-strict = ["src"]
-reportMissingTypeStubs = false
-extraPaths = ["examples", "tests"]
+[tool.mypy]
+files = ["src", "tests", "examples"]
+strict = true
+# Beyond --strict: every rule the org code rules name, so none depends on mypy's defaults.
+disallow_untyped_defs = true
+disallow_any_generics = true
+warn_return_any = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+# The tests import the example app and their helpers by name, as pytest's pythonpath does.
+mypy_path = ["src", "tests", "examples"]

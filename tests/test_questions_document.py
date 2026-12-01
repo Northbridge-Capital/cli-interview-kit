@@ -1,9 +1,6 @@
 """The ``--questions`` document: a contract assistants read, pinned by a snapshot.
 
-When a change to the document is intended, regenerate the snapshot with
-``UPDATE_SNAPSHOTS=1 uv run pytest tests/test_questions_document.py`` and
-review the diff; raise ``QUESTIONS_FORMAT_VERSION`` if a field changed
-meaning or was removed.
+Regenerate with ``UPDATE_SNAPSHOTS=1`` only for an intended change; raise the version if needed.
 """
 
 from __future__ import annotations

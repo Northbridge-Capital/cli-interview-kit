@@ -69,6 +69,7 @@ def prompt_pairs(
     result: dict[str, str] = {}
 
     def _new_name(name: str) -> str:
+        """Accept a name not given yet."""
         if name in result:
             raise ValueError(f"'{name}' is already set.")
         return name

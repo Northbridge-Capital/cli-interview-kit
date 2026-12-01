@@ -1,11 +1,4 @@
-"""Commands declared as data: options, an interview, subcommands and a run.
-
-A ``Command`` is everything needed to expose one command: its help, the
-plain options that choose what it does (``--check``, ``--dry-run``,
-positional arguments), the ``Interview`` it answers, any subcommands, and the
-function that runs it. ``App`` builds the argument parser from these
-declarations, so no command writes argparse code.
-"""
+"""Commands declared as data: options, an interview, subcommands and a run."""
 
 from __future__ import annotations
 
@@ -38,24 +31,6 @@ class Option(FrozenModel):
 
     Attributes
     ----------
-    dest
-        The name the value is read by, in snake_case; the flag is ``--``
-        plus the name with dashes.
-    help
-        Help text.
-    kind
-        ``switch`` is an on/off flag; ``value`` takes one value; ``append``
-        is repeatable; ``positional`` is an argument.
-    metavar
-        Value placeholder in help.
-    choices
-        Allowed values.
-    nargs
-        A positional's arity, e.g. ``"*"``.
-    convert
-        Converts and checks a value; raising ``ValueError`` is a usage error.
-    exclusive
-        Options sharing this name are mutually exclusive.
     flag
         The option's flag, or its name for a positional.
 
@@ -65,14 +40,33 @@ class Option(FrozenModel):
         Describe the option as ``--questions`` lists it.
     """
 
-    dest: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
-    help: str = Field(min_length=1)
-    kind: Literal["switch", "value", "append", "positional"] = "value"
-    metavar: str | None = None
-    choices: tuple[str, ...] = ()
-    nargs: Literal["?", "*", "+"] | None = None
-    convert: Callable[[str], Any] | None = None
-    exclusive: str | None = None
+    dest: str = Field(
+        pattern=r"^[a-z][a-z0-9_]*$",
+        description=(
+            "The name the value is read by, in snake_case; the flag is ``--`` plus "
+            "the name with dashes."
+        ),
+    )
+    help: str = Field(min_length=1, description="Help text.")
+    kind: Literal["switch", "value", "append", "positional"] = Field(
+        default="value",
+        description=(
+            "``switch`` is an on/off flag; ``value`` takes one value; ``append`` is "
+            "repeatable; ``positional`` is an argument."
+        ),
+    )
+    metavar: str | None = Field(default=None, description="Value placeholder in help.")
+    choices: tuple[str, ...] = Field(default=(), description="Allowed values.")
+    nargs: Literal["?", "*", "+"] | None = Field(
+        default=None, description='A positional\'s arity, e.g. ``"*"``.'
+    )
+    convert: Callable[[str], Any] | None = Field(
+        default=None,
+        description="Converts and checks a value; raising ``ValueError`` is a usage error.",
+    )
+    exclusive: str | None = Field(
+        default=None, description="Options sharing this name are mutually exclusive."
+    )
 
     @model_validator(mode="after")
     def _check_kind(self) -> Option:
@@ -103,25 +97,16 @@ class Option(FrozenModel):
 
 
 class Invocation(FrozenModel):
-    """What a command's run function receives.
+    """What a command's run function receives."""
 
-    Attributes
-    ----------
-    console
-        Output and prompts.
-    interaction
-        Whether the run may prompt and has consent; pass it to
-        ``Consent.ask``.
-    answers
-        The answers of the questions that applied, by key.
-    options
-        The options' values, by ``dest``.
-    """
-
-    console: Console
-    interaction: Interaction
-    answers: dict[str, Any]
-    options: dict[str, Any]
+    console: Console = Field(description="Output and prompts.")
+    interaction: Interaction = Field(
+        description=("Whether the run may prompt and has consent; pass it to ``Consent.ask``.")
+    )
+    answers: dict[str, Any] = Field(
+        description="The answers of the questions that applied, by key."
+    )
+    options: dict[str, Any] = Field(description="The options' values, by ``dest``.")
 
 
 class Command(FrozenModel):
@@ -129,35 +114,34 @@ class Command(FrozenModel):
 
     Attributes
     ----------
-    name
-        The command's name on the command line.
-    help
-        One-line help.
-    options
-        Plain options and positionals.
-    interview
-        Questions and consents. A command with any gets ``--yes`` and
-        ``--questions``.
-    run
-        What the command does; ``None`` for a group of subcommands.
-    subcommands
-        Nested commands.
-    annotations
-        Free-form metadata for the app built on the kit, such as whether an
-        assistant may run the command. The kit stores it and includes it in
-        ``--questions``, but never interprets it; namespace keys by the app,
-        e.g. ``{"myapp.agent": "hand-off"}``.
     interactive
         Whether the command has questions or consents.
     """
 
-    name: str = Field(pattern=r"^[a-z][a-z0-9-]*$")
-    help: str = Field(min_length=1)
-    options: tuple[Option, ...] = ()
-    interview: Interview = Interview()
-    run: Callable[[Invocation], None] | None = None
-    subcommands: tuple[Command, ...] = ()
-    annotations: dict[str, str] = Field(default_factory=dict)
+    name: str = Field(
+        pattern=r"^[a-z][a-z0-9-]*$", description="The command's name on the command line."
+    )
+    help: str = Field(min_length=1, description="One-line help.")
+    options: tuple[Option, ...] = Field(default=(), description="Plain options and positionals.")
+    interview: Interview = Field(
+        default=Interview(),
+        description=(
+            "Questions and consents. A command with any gets ``--yes`` and ``--questions``."
+        ),
+    )
+    run: Callable[[Invocation], None] | None = Field(
+        default=None, description="What the command does; ``None`` for a group of subcommands."
+    )
+    subcommands: tuple[Command, ...] = Field(default=(), description="Nested commands.")
+    annotations: dict[str, str] = Field(
+        default_factory=dict,
+        description=(
+            "Free-form metadata for the app built on the kit, such as whether an "
+            "assistant may run the command. The kit stores it and includes it in "
+            "``--questions``, but never interprets it; namespace keys by the app, "
+            'e.g. ``{"myapp.agent": "hand-off"}``.'
+        ),
+    )
 
     @model_validator(mode="after")
     def _check_names(self) -> Command:

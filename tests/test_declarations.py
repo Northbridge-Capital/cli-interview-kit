@@ -187,7 +187,7 @@ def test_custom_kinds_need_a_flag_form() -> None:
 def test_declarations_are_immutable() -> None:
     declared = question("name")
     with pytest.raises(ValidationError):
-        declared.key = "other"  # pyright: ignore[reportAttributeAccessIssue]
+        declared.key = "other"
 
 
 def test_version_is_free_for_a_command() -> None:

@@ -1,23 +1,6 @@
 """Interviews declared as data: questions, consents, and the engine answering them.
 
-A command declares an ``Interview``: its questions in order, the consents it
-may ask for, and where dynamic choices, defaults and facts come from. Every
-way of answering is derived from that one declaration:
-
-- one flag per question, so the command runs from flags alone;
-- a terminal interview that asks each applicable question its flag did not
-  answer, validating every answer at its prompt;
-- defaults, or an error naming the flag for an answer with no safe default,
-  when nobody can be asked (see ``cli_interview_kit.interaction``);
-- the ``--questions`` JSON document, from which an AI assistant interviews
-  the user in its own session and then runs the command with ``--yes`` and
-  the flags.
-
-A question's flag is derived from its key (``max_workers`` is
-``--max-workers``). Declarations are checked when they are built: a
-question whose settings do not fit its kind, or an interview referring to a
-source, kind or group it does not declare, raises pydantic's
-``ValidationError`` at import time rather than failing a user's run.
+One declaration gives every way of answering: flags, a terminal interview, and ``--questions``.
 """
 
 from __future__ import annotations
@@ -132,13 +115,6 @@ _TEXT_ANSWERS = frozenset({"text", "select"})
 class Condition(FrozenModel):
     """An answer, option or fact a question depends on.
 
-    Attributes
-    ----------
-    key
-        An earlier question's key, an option's ``dest``, or a fact.
-    is_in
-        The values that satisfy the condition.
-
     Methods
     -------
     holds
@@ -147,8 +123,10 @@ class Condition(FrozenModel):
         Return the condition as text.
     """
 
-    key: str
-    is_in: tuple[str | bool, ...] = Field(min_length=1)
+    key: str = Field(description="An earlier question's key, an option's ``dest``, or a fact.")
+    is_in: tuple[str | bool, ...] = Field(
+        min_length=1, description="The values that satisfy the condition."
+    )
 
     def holds(self, context: Mapping[str, Any]) -> bool:
         """Return whether the context's value is one of ``is_in``.
@@ -197,57 +175,6 @@ class Question(FrozenModel):
 
     Attributes
     ----------
-    key
-        Answer key, in snake_case; the flag is ``--`` plus the key with dashes.
-    section
-        Interview section and help group.
-    kind
-        How the question is answered.
-    prompt
-        Terminal prompt. For ``list`` and ``pairs`` it names one item; for
-        ``per_item`` it may use ``{item}``.
-    help
-        What the answer means; the flag's help.
-    choices
-        Fixed choices of a ``select``, ``multiselect`` or ``per_item`` question.
-    choices_from
-        Dynamic choices from the interview's ``choices`` source of that name,
-        after any fixed ones (per item for ``per_item``).
-    flag_choices_from
-        Further values the flag accepts that the prompt does not offer.
-    items_from
-        The ``choices`` source listing a ``per_item`` question's items.
-    labels
-        How choices are shown.
-    default
-        The answer when nobody is asked, and the prompt's starting value. A
-        string may reference earlier text or select answers (``{name}``) and,
-        for ``per_item``, ``{item}``.
-    default_from
-        A dynamic default from the interview's ``defaults`` source instead.
-    required
-        The answer has no safe default: a run that cannot prompt fails
-        without the flag.
-    validator
-        Checks every answer, at the prompt and from the flag.
-    metavar
-        The flag's value placeholder in help.
-    prompted
-        Whether the terminal interview asks it; ``False`` for settings only
-        set by flag.
-    custom
-        The custom kind of a ``custom`` question.
-    suggestions_from
-        A ``choices`` source of suggested values for a free-text answer:
-        listed under the input in a terminal and by ``--questions``, never
-        enforced.
-    group
-        A group from ``Interview.groups`` an assistant may ask as one
-        bundled question ("keep these defaults?").
-    when_all
-        Asked only when every condition holds.
-    when_any
-        Asked only when at least one condition holds, if any are declared.
     flag
         The flag answering this question.
 
@@ -261,27 +188,90 @@ class Question(FrozenModel):
         Return the ``{name}`` placeholders of a string default.
     """
 
-    key: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
-    section: str = Field(min_length=1)
-    kind: QuestionKind
-    prompt: str = Field(min_length=1)
-    help: str = Field(min_length=1)
-    choices: tuple[str, ...] = ()
-    choices_from: str | None = None
-    flag_choices_from: str | None = None
-    items_from: str | None = None
-    labels: dict[str, str] = Field(default_factory=dict)
-    default: str | bool | int | None = None
-    default_from: str | None = None
-    required: bool = False
-    validator: Validator | None = None
-    metavar: str | None = None
-    prompted: bool = True
-    custom: str | None = None
-    suggestions_from: str | None = None
-    group: str | None = None
-    when_all: tuple[Condition, ...] = ()
-    when_any: tuple[Condition, ...] = ()
+    key: str = Field(
+        pattern=r"^[a-z][a-z0-9_]*$",
+        description=("Answer key, in snake_case; the flag is ``--`` plus the key with dashes."),
+    )
+    section: str = Field(min_length=1, description="Interview section and help group.")
+    kind: QuestionKind = Field(description="How the question is answered.")
+    prompt: str = Field(
+        min_length=1,
+        description=(
+            "Terminal prompt. For ``list`` and ``pairs`` it names one item; for "
+            "``per_item`` it may use ``{item}``."
+        ),
+    )
+    help: str = Field(min_length=1, description="What the answer means; the flag's help.")
+    choices: tuple[str, ...] = Field(
+        default=(),
+        description=("Fixed choices of a ``select``, ``multiselect`` or ``per_item`` question."),
+    )
+    choices_from: str | None = Field(
+        default=None,
+        description=(
+            "Dynamic choices from the interview's ``choices`` source of that name, "
+            "after any fixed ones (per item for ``per_item``)."
+        ),
+    )
+    flag_choices_from: str | None = Field(
+        default=None, description="Further values the flag accepts that the prompt does not offer."
+    )
+    items_from: str | None = Field(
+        default=None, description="The ``choices`` source listing a ``per_item`` question's items."
+    )
+    labels: dict[str, str] = Field(default_factory=dict, description="How choices are shown.")
+    default: str | bool | int | None = Field(
+        default=None,
+        description=(
+            "The answer when nobody is asked, and the prompt's starting value. A "
+            "string may reference earlier text or select answers (``{name}``) and, "
+            "for ``per_item``, ``{item}``."
+        ),
+    )
+    default_from: str | None = Field(
+        default=None,
+        description="A dynamic default from the interview's ``defaults`` source instead.",
+    )
+    required: bool = Field(
+        default=False,
+        description=(
+            "The answer has no safe default: a run that cannot prompt fails without the flag."
+        ),
+    )
+    validator: Validator | None = Field(
+        default=None, description="Checks every answer, at the prompt and from the flag."
+    )
+    metavar: str | None = Field(default=None, description="The flag's value placeholder in help.")
+    prompted: bool = Field(
+        default=True,
+        description=(
+            "Whether the terminal interview asks it; ``False`` for settings only set by flag."
+        ),
+    )
+    custom: str | None = Field(
+        default=None, description="The custom kind of a ``custom`` question."
+    )
+    suggestions_from: str | None = Field(
+        default=None,
+        description=(
+            "A ``choices`` source of suggested values for a free-text answer: "
+            "listed under the input in a terminal and by ``--questions``, never "
+            "enforced."
+        ),
+    )
+    group: str | None = Field(
+        default=None,
+        description=(
+            "A group from ``Interview.groups`` an assistant may ask as one bundled "
+            'question ("keep these defaults?").'
+        ),
+    )
+    when_all: tuple[Condition, ...] = Field(
+        default=(), description="Asked only when every condition holds."
+    )
+    when_any: tuple[Condition, ...] = Field(
+        default=(), description="Asked only when at least one condition holds, if any are declared."
+    )
 
     @property
     def flag(self) -> str:
@@ -422,20 +412,17 @@ class CustomKind(FrozenModel):
 
     Registered in ``Interview.custom_kinds`` under the name a question's
     ``custom`` refers to. Its flag is repeatable.
-
-    Attributes
-    ----------
-    flag_form
-        How one flag value is written, for help and ``--questions``.
-    parse
-        Turns the flag's values into the answer; raises ``CliError``.
-    prompt
-        Asks for the answer in a terminal, validating as it goes.
     """
 
-    flag_form: str = Field(min_length=1)
-    parse: Callable[[list[str]], Any]
-    prompt: Callable[[Console], Any]
+    flag_form: str = Field(
+        min_length=1, description="How one flag value is written, for help and ``--questions``."
+    )
+    parse: Callable[[list[str]], Any] = Field(
+        description="Turns the flag's values into the answer; raises ``CliError``."
+    )
+    prompt: Callable[[Console], Any] = Field(
+        description="Asks for the answer in a terminal, validating as it goes."
+    )
 
 
 class Interview(FrozenModel):
@@ -443,24 +430,6 @@ class Interview(FrozenModel):
 
     Attributes
     ----------
-    questions
-        The questions, in the order they are asked.
-    consents
-        The confirmations the command may ask for while it runs.
-    choices
-        Dynamic choice, item and suggestion sources, by name.
-    defaults
-        Dynamic default sources, by name.
-    offline
-        The choice sources that are local and cheap: ``--questions`` lists
-        their values and only names the others.
-    facts
-        Facts derived from the answers and options, for conditions.
-    custom_kinds
-        The custom kinds the questions use, by name.
-    groups
-        Bundled question groups, by name, each with what it covers in one
-        line.
     consent_keys
         The keys of the declared consents.
 
@@ -474,14 +443,35 @@ class Interview(FrozenModel):
         Return the interview as the document ``--questions`` prints.
     """
 
-    questions: tuple[Question, ...] = ()
-    consents: tuple[Consent, ...] = ()
-    choices: dict[str, ChoiceSource] = Field(default_factory=dict)
-    defaults: dict[str, DefaultSource] = Field(default_factory=dict)
-    offline: frozenset[str] = frozenset()
-    facts: Facts | None = None
-    custom_kinds: dict[str, CustomKind] = Field(default_factory=dict)
-    groups: dict[str, str] = Field(default_factory=dict)
+    questions: tuple[Question, ...] = Field(
+        default=(), description="The questions, in the order they are asked."
+    )
+    consents: tuple[Consent, ...] = Field(
+        default=(), description="The confirmations the command may ask for while it runs."
+    )
+    choices: dict[str, ChoiceSource] = Field(
+        default_factory=dict, description="Dynamic choice, item and suggestion sources, by name."
+    )
+    defaults: dict[str, DefaultSource] = Field(
+        default_factory=dict, description="Dynamic default sources, by name."
+    )
+    offline: frozenset[str] = Field(
+        default=frozenset(),
+        description=(
+            "The choice sources that are local and cheap: ``--questions`` lists "
+            "their values and only names the others."
+        ),
+    )
+    facts: Facts | None = Field(
+        default=None, description="Facts derived from the answers and options, for conditions."
+    )
+    custom_kinds: dict[str, CustomKind] = Field(
+        default_factory=dict, description="The custom kinds the questions use, by name."
+    )
+    groups: dict[str, str] = Field(
+        default_factory=dict,
+        description=("Bundled question groups, by name, each with what it covers in one line."),
+    )
 
     @model_validator(mode="after")
     def _check_references(self) -> Interview:
@@ -681,14 +671,14 @@ class Interview(FrozenModel):
                 entry[f"{field}_now"] = list(self.choices[source]({}, None))
         suggestions = question.suggestions_from
         if suggestions in self.offline:
-            source = self.choices[suggestions]
+            suggest = self.choices[suggestions]
             items = question.items_from
             if question.kind == "per_item" and items in self.offline:
                 entry["suggestions_now"] = {
-                    item: list(source({}, item)) for item in self.choices[items]({}, None)
+                    item: list(suggest({}, item)) for item in self.choices[items]({}, None)
                 }
             else:
-                entry["suggestions_now"] = list(source({}, None))
+                entry["suggestions_now"] = list(suggest({}, None))
         return entry
 
 

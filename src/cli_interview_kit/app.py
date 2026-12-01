@@ -1,18 +1,6 @@
-"""The app: one parser from the command declarations, one error policy.
+"""The app: one parser from the command declarations, and one error policy.
 
-``App.main`` builds the argument parser from the declared commands, then for
-the selected command either prints ``--questions`` or resolves the
-``Interaction``, answers the interview and runs the command. Every failure
-leaves through one policy:
-
-- ``CliError`` and the app's ``expected_errors``: the message, exit 1;
-- Ctrl-C: ``Aborted.``, exit 130;
-- anything else: one line naming the exception, exit 1, or the traceback
-  with ``--debug``;
-- a usage error (an unknown flag, a bad choice): argparse's message, exit 2.
-
-Every app gets ``--version`` and ``--debug``; every command with questions
-or consents gets ``--yes`` and ``--questions``.
+``CliError`` exits 1 with its message, Ctrl-C 130, a usage error 2, anything else 1.
 """
 
 from __future__ import annotations
@@ -39,8 +27,7 @@ _PATH = "_cik_path"
 class _ArgumentParser(argparse.ArgumentParser):
     """An ``ArgumentParser`` whose help and usage render through rich."""
 
-    # ``add_subparsers()`` gives every subparser its parent's class, so this one subclass covers
-    # every command.
+    # add_subparsers() gives every subparser its parent's class, so this covers every command.
 
     def print_help(self, file: object = None) -> None:
         """Print the help through rich, ignoring ``file``."""
@@ -62,20 +49,6 @@ class _ArgumentParser(argparse.ArgumentParser):
 class App(FrozenModel):
     """A command-line app built from command declarations.
 
-    Attributes
-    ----------
-    name
-        Program name.
-    description
-        Top-level help.
-    version
-        What ``--version`` prints after the name.
-    commands
-        The top-level commands.
-    expected_errors
-        Further exception types whose message is reported like a
-        ``CliError``, for failures the app's own libraries raise.
-
     Methods
     -------
     main
@@ -84,11 +57,17 @@ class App(FrozenModel):
         Return the argument parser for every declared command.
     """
 
-    name: str = Field(min_length=1)
-    description: str
-    version: str = Field(min_length=1)
-    commands: tuple[Command, ...] = Field(min_length=1)
-    expected_errors: tuple[type[Exception], ...] = ()
+    name: str = Field(min_length=1, description="Program name.")
+    description: str = Field(description="Top-level help.")
+    version: str = Field(min_length=1, description="What ``--version`` prints after the name.")
+    commands: tuple[Command, ...] = Field(min_length=1, description="The top-level commands.")
+    expected_errors: tuple[type[Exception], ...] = Field(
+        default=(),
+        description=(
+            "Further exception types whose message is reported like a ``CliError``, "
+            "for failures the app's own libraries raise."
+        ),
+    )
 
     @model_validator(mode="after")
     def _check_commands(self) -> App:

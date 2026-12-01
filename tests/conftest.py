@@ -1,9 +1,4 @@
-"""Fixtures that run commands at a fake terminal or with nobody to ask.
-
-``terminal`` drives the real prompts: keystrokes go into a prompt_toolkit
-pipe and stdin reports itself as a terminal. ``unattended`` makes stdin a
-pipe, as in CI or under an assistant.
-"""
+"""Fixtures that run commands at a fake terminal (``terminal``) or with nobody to ask."""
 
 from __future__ import annotations
 

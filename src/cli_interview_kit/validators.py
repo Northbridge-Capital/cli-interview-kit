@@ -1,11 +1,4 @@
-"""Answer validators: functions that return the value or raise ``ValueError``.
-
-A validator receives the answer as typed and returns it, or raises
-``ValueError`` with a message for the user. At a prompt the message is shown
-under the input and the question is asked again; a flag value that fails
-validation fails the run, naming the flag. Any function with this shape is a
-validator; these are the built-in ones.
-"""
+"""Answer validators: functions that return the value or raise ``ValueError``."""
 
 from __future__ import annotations
 
@@ -87,9 +80,20 @@ def byte_size(value: str) -> str:
 
 
 def all_of(*validators: Validator | None) -> Validator:
-    """Return a validator applying each given one in order, skipping ``None``."""
+    """Return a validator applying each given one in order, skipping ``None``.
+
+    Parameters
+    ----------
+    validators
+        The validators, any of which may be ``None``.
+
+    Returns
+    -------
+    One validator that runs them all and returns the value.
+    """
 
     def _validate(value: str) -> str:
+        """Run each validator on the value."""
         for validator in validators:
             if validator is not None:
                 _ = validator(value)

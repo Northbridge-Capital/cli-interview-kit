@@ -1,20 +1,6 @@
-"""Rich-rendered ``--help`` and usage output for every app.
+"""Rich-rendered ``--help`` and usage output, built from the parser's own model.
 
-The help is built from the parser's own model (its action groups, each
-action's flags, metavar, choices and help, and a subparsers action's
-commands) and rendered as a definition list: each flag on its own line with
-its help indented beneath it. Flag names vary a lot in length, and a
-two-column table would either wrap the long ones away from their metavar or
-squeeze every other row's help.
-
-The usage line itself comes from ``argparse.HelpFormatter``, which already
-wraps brackets and mutually exclusive groups correctly; past
-``_SUMMARIZE_THRESHOLD`` flags it is shortened to ``[OPTIONS]``.
-
-argparse exposes this model only through underscored attributes. They have
-been stable for many Python versions, and CI runs the help tests on the
-oldest and newest supported Python. All text is printed literally, never
-read as rich markup.
+Each flag is listed on its own line with its help beneath it; all text is printed literally.
 """
 
 from __future__ import annotations
@@ -25,20 +11,21 @@ from rich.console import Console as RichConsole
 from rich.padding import Padding
 from rich.text import Text
 
+# argparse exposes its model only as underscored attributes; CI runs the oldest and newest Python.
 _SUMMARIZE_THRESHOLD = 8
 """Above this many flags, the usage line shows ``[OPTIONS]`` instead."""
 
 
 def usage_line(parser: argparse.ArgumentParser) -> str:
     """Return the parser's ``usage: ...`` line."""
-    actions = parser._actions  # pyright: ignore[reportPrivateUsage]
+    actions = parser._actions
     flags = [a for a in actions if a.option_strings and a.option_strings != ["-h", "--help"]]
     if len(flags) <= _SUMMARIZE_THRESHOLD:
         formatter = argparse.HelpFormatter(prog=parser.prog)
         formatter.add_usage(
             parser.usage,
             actions,
-            parser._mutually_exclusive_groups,  # pyright: ignore[reportPrivateUsage]
+            parser._mutually_exclusive_groups,
         )
         return formatter.format_help().strip()
     positionals = [_metavar(a) for a in actions if not a.option_strings]
@@ -57,20 +44,20 @@ def print_help(parser: argparse.ArgumentParser) -> None:
     if parser.description:
         console.print()
         console.print(Text(parser.description))
-    for group in parser._action_groups:  # pyright: ignore[reportPrivateUsage]
+    for group in parser._action_groups:
         _print_group(console, group)
 
 
-def _print_group(console: RichConsole, group: argparse._ArgumentGroup) -> None:  # pyright: ignore[reportPrivateUsage]
+def _print_group(console: RichConsole, group: argparse._ArgumentGroup) -> None:
     """Print one group's title, then each flag with its help beneath it."""
     title = group.title or ""
     rows: list[tuple[str, str]] = []
-    for action in group._group_actions:  # pyright: ignore[reportPrivateUsage]
+    for action in group._group_actions:
         if action.help == argparse.SUPPRESS:
             continue
-        if isinstance(action, argparse._SubParsersAction):  # pyright: ignore[reportPrivateUsage]
+        if isinstance(action, argparse._SubParsersAction):
             title = "commands"
-            choices: list[argparse.Action] = action._choices_actions  # pyright: ignore[reportPrivateUsage, reportUnknownMemberType]
+            choices: list[argparse.Action] = action._choices_actions
             rows.extend((choice.dest, choice.help or "") for choice in choices)
             continue
         rows.append((_invocation(action), action.help or ""))
