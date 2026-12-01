@@ -1,15 +1,6 @@
 """How a run may interact with its user: answers and consents.
 
-Each run resolves one ``Interaction`` from ``--yes`` and whether stdin is a
-terminal, and every question and consent follows it:
-
-- **Answers** (what to create, which environment): asked in a terminal.
-  When nobody can be asked, each takes its default, and one with no safe
-  default fails the run, naming its flag.
-- **Consents** (delete something, deploy to production, overwrite files):
-  ``--yes`` gives them. Without it they are asked in a terminal; when nobody
-  can be asked, a consent with a safe default takes it and any other fails
-  the run, asking for ``--yes``. A piped stdin never consents by itself.
+``--yes`` and whether stdin is a terminal decide who answers; a pipe never consents by itself.
 """
 
 from __future__ import annotations
@@ -26,25 +17,19 @@ from cli_interview_kit.errors import CliError, DeclarationError
 class Interaction(FrozenModel):
     """Whether a run may prompt, and whether it has blanket consent.
 
-    Attributes
-    ----------
-    can_prompt
-        Stdin is a terminal and ``--yes`` was not given.
-    consent
-        ``--yes`` was given: every declared consent is granted.
-    declared
-        The keys of the consents the running command declares; only these
-        can be asked for.
-
     Methods
     -------
     resolve
         Return the interaction for a run, from ``--yes`` and the terminal.
     """
 
-    can_prompt: bool
-    consent: bool
-    declared: frozenset[str]
+    can_prompt: bool = Field(description="Stdin is a terminal and ``--yes`` was not given.")
+    consent: bool = Field(description="``--yes`` was given: every declared consent is granted.")
+    declared: frozenset[str] = Field(
+        description=(
+            "The keys of the consents the running command declares; only these can be asked for."
+        )
+    )
 
     @classmethod
     def resolve(cls, yes: bool, declared: frozenset[str]) -> Interaction:
@@ -71,26 +56,25 @@ class Consent(FrozenModel):
     assistant describes it to the user first and passes ``--yes`` only once
     they agree.
 
-    Attributes
-    ----------
-    key
-        Stable identifier.
-    when
-        When the command asks for it and what it allows, for ``--questions``.
-    safe_default
-        The answer when nobody can be asked and ``--yes`` was not given, and
-        the prompt's default. ``None`` means only ``--yes`` or a person can
-        give it.
-
     Methods
     -------
     ask
         Return whether the run has this consent.
     """
 
-    key: str = Field(min_length=1)
-    when: str = Field(min_length=1)
-    safe_default: bool | None = None
+    key: str = Field(min_length=1, description="Stable identifier.")
+    when: str = Field(
+        min_length=1,
+        description="When the command asks for it and what it allows, for ``--questions``.",
+    )
+    safe_default: bool | None = Field(
+        default=None,
+        description=(
+            "The answer when nobody can be asked and ``--yes`` was not given, and "
+            "the prompt's default. ``None`` means only ``--yes`` or a person can "
+            "give it."
+        ),
+    )
 
     def ask(self, console: Console, interaction: Interaction, message: str) -> bool:
         """Return whether the run has this consent.

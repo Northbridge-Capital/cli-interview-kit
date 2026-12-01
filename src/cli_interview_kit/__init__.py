@@ -1,13 +1,6 @@
 """Build command-line apps whose prompts are declared once.
 
-Declare each command as a ``Command``: its plain options, an ``Interview``
-of questions and consents, and a run function. Hand the commands to an
-``App``, which derives the flags, the terminal interview, the behaviour
-when nobody can be asked, and the ``--questions`` document an AI assistant
-interviews a user from.
-
-Everything public is importable from this package; the modules whose names
-start with an underscore are internal.
+Everything public is importable from here; modules starting with an underscore are internal.
 """
 
 from importlib.metadata import version as _version

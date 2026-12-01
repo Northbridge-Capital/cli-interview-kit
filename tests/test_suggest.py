@@ -2,18 +2,27 @@
 
 from __future__ import annotations
 
+from typing import TypedDict, Unpack
+
 import pytest
 from conftest import CTRL_C, DOWN, ENTER, TAB, UP, Keys
 
-from cli_interview_kit import Console
-from cli_interview_kit._suggest import MAX_SHOWN, _State  # pyright: ignore[reportPrivateUsage]
+from cli_interview_kit import Console, Validator
+from cli_interview_kit._suggest import MAX_SHOWN, _State
 
 OWNERS = ["platform", "data", "web", "data"]
 
 
-def ask(keys: Keys, typed: str, **kwargs: object) -> str:
+class TextOptions(TypedDict, total=False):
+    """The ``Console.text`` arguments a test varies."""
+
+    default: str
+    validate: Validator
+
+
+def ask(keys: Keys, typed: str, **kwargs: Unpack[TextOptions]) -> str:
     keys(typed)
-    return Console().text("Owner", suggestions=OWNERS, **kwargs)  # pyright: ignore[reportArgumentType]
+    return Console().text("Owner", suggestions=OWNERS, **kwargs)
 
 
 def test_typing_without_choosing_keeps_the_text(terminal: Keys) -> None:

@@ -1,15 +1,6 @@
 """The one channel a command writes to and asks through.
 
-Output follows the Unix convention: ``print`` writes the command's result to
-stdout, and the status messages (``info``, ``success``, ``warning``,
-``error``) and progress bars go to stderr, so a command's output can be piped
-or parsed without the commentary. Status messages are plain text: anything in
-them, including values the user typed, is printed literally and never read
-as rich markup.
-
-The prompts are questionary's, plus a free-text prompt that lists
-suggestions under the input. Every prompt raises ``KeyboardInterrupt`` when
-the user cancels it with Ctrl-C, which the app reports as ``Aborted.``.
+Results go to stdout; status lines and progress to stderr, printed literally, never as markup.
 """
 
 from __future__ import annotations
@@ -242,7 +233,7 @@ class Console:
         ).ask()
         if not isinstance(indexes, list):
             raise KeyboardInterrupt
-        chosen = sorted(i for i in indexes if isinstance(i, int))  # pyright: ignore[reportUnknownVariableType]
+        chosen = sorted(i for i in indexes if isinstance(i, int))
         return [choices[i] for i in chosen]
 
     def confirm(self, prompt: str, default: bool) -> bool:
@@ -302,6 +293,7 @@ class Console:
         """
 
         def _verdict(value: str) -> bool | str:
+            """Return ``True`` for a valid value, else its error message."""
             if validate is None:
                 return True
             try:

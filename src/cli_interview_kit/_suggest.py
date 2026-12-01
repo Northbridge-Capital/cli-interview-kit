@@ -1,16 +1,6 @@
-"""A free-text prompt with its suggestions listed under the input.
+"""A free-text prompt with its suggestions listed as plain lines under the input.
 
-prompt_toolkit's completion menu floats at the cursor's column in a framed
-box. This prompt instead lists the matching suggestions as plain lines
-directly under the input, filtered as the user types (a match anywhere in a
-suggestion counts):
-
-- Up/Down highlight a suggestion, Tab copies it into the input, Enter
-  accepts the highlighted suggestion or else what was typed. Any value can
-  be entered; suggestions are never enforced.
-- A failed validation shows as a red line under the input until fixed.
-- When done, the list is erased and the answered line stays, like
-  questionary's own prompts.
+Up/Down highlight, Tab copies, Enter accepts the highlighted suggestion or what was typed.
 """
 
 from __future__ import annotations
@@ -26,7 +16,7 @@ from prompt_toolkit.layout import HSplit, Layout, VSplit, Window
 from prompt_toolkit.layout.controls import BufferControl, FormattedTextControl
 from prompt_toolkit.shortcuts import print_formatted_text
 from prompt_toolkit.styles import BaseStyle
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from questionary.constants import DEFAULT_SELECTED_POINTER
 
 MAX_SHOWN = 8
@@ -36,9 +26,11 @@ MAX_SHOWN = 8
 class _State(BaseModel):
     """The prompt's mutable state: its suggestions, the highlight and the error."""
 
-    suggestions: list[str]
-    highlighted: int | None = None
-    error: str = ""
+    suggestions: list[str] = Field(description="The suggestions, without duplicates, in order.")
+    highlighted: int | None = Field(
+        default=None, description="The index of the highlighted match, if any."
+    )
+    error: str = Field(default="", description="The validation error to show, if any.")
 
     def matches(self, typed: str) -> list[str]:
         """Return the suggestions containing ``typed``, case-insensitively."""
@@ -47,9 +39,7 @@ class _State(BaseModel):
         return found[:MAX_SHOWN]
 
 
-# ``validate`` returns ``True`` when valid, else the message to show. ``style`` uses the ``qmark``,
-# ``question``, ``answer``, ``pointer``, ``suggestion`` and ``validation-toolbar`` classes, like
-# the other prompts. The answer is ``None`` when the user cancels with Ctrl-C.
+# ``style`` styles the same classes as questionary's prompts; the answer is None on Ctrl-C.
 def suggest_text(
     prompt: str,
     suggestions: Sequence[str],
@@ -125,20 +115,24 @@ def _bindings(
 
     @bindings.add("down")
     def _down(_event: KeyPressEvent) -> None:
+        """Highlight the next suggestion."""
         _move(state, buffer.text, 1)
 
     @bindings.add("up")
     def _up(_event: KeyPressEvent) -> None:
+        """Highlight the previous suggestion."""
         _move(state, buffer.text, -1)
 
     @bindings.add("tab")
     def _complete(_event: KeyPressEvent) -> None:
+        """Copy the highlighted or first suggestion into the input."""
         chosen = _chosen(state, buffer.text, first=True)
         if chosen is not None:
             buffer.document = Document(chosen, len(chosen))
 
     @bindings.add("enter")
     def _accept(event: KeyPressEvent) -> None:
+        """Accept the highlighted suggestion or the text, if it is valid."""
         value = _chosen(state, buffer.text, first=False) or buffer.text
         verdict = validate(value)
         if verdict is not True:
@@ -148,6 +142,7 @@ def _bindings(
 
     @bindings.add("c-c")
     def _cancel(event: KeyPressEvent) -> None:
+        """Cancel the prompt, as questionary does on Ctrl-C."""
         event.app.exit(result=None)
 
     return bindings

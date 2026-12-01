@@ -9,6 +9,8 @@ version).
 
 ### Changed
 
+- Every pydantic field is described in `Field(description=...)` rather than in its class's
+  docstring; the API reference renders them from there.
 - **Breaking:** `Interview.document` takes the command's `annotations`, so the whole `--questions`
   document is built in one place; the document's `rules` explain `annotations`.
 - **Breaking:** `Interaction.resolve` and `Interaction` require `declared`. Without it every
