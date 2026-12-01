@@ -18,6 +18,14 @@ of them do, and is the single check meant for branch protection): lint and types
 Windows with Python 3.11 and 3.14, the tests against the **lowest** dependency versions that
 `pyproject.toml` allows, and a build check (`twine check`, clean-environment import).
 
+### Test layout
+
+The tests mirror the source: the tests of `src/cli_interview_kit/interview.py` are in
+`tests/test_interview.py`, and those of a private module keep its underscore
+(`_suggest.py` -> `tests/test__suggest.py`). Checks of the whole repository (docstrings, the
+API reference, the README, the `--questions` snapshot) have their own modules. Shared builders
+are in `tests/helpers.py`, fixtures in `tests/conftest.py`.
+
 ### Testing prompts
 
 The tests drive the real prompts: `tests/conftest.py`'s `terminal` fixture types keystrokes into

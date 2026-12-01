@@ -1,11 +1,30 @@
-"""Console output: results on stdout, status on stderr, nothing read as markup."""
+"""The console: output channels and prompts."""
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 from conftest import CTRL_C, Keys
+from helpers import app, question
 
 from cli_interview_kit import CliError, Console
+
+
+@pytest.mark.parametrize(
+    "declared",
+    [
+        question("name", suggestions_from="s"),
+        question("color", "select", choices=("a", "b")),
+        question("tag", "multiselect", choices=("a", "b")),
+        question("fast", "confirm"),
+    ],
+)
+def test_ctrl_c_aborts_every_prompt(
+    terminal: Keys, capsys: pytest.CaptureFixture[str], declared: Any
+) -> None:
+    terminal(CTRL_C)
+    assert app(declared, choices={"s": lambda _a, _i: ["x"]}).main(["go"]) == 130
 
 
 def test_results_go_to_stdout_and_status_to_stderr(capsys: pytest.CaptureFixture[str]) -> None:
