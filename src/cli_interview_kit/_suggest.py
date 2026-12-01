@@ -54,9 +54,9 @@ def suggest_text(
     prompt: str,
     suggestions: Sequence[str],
     *,
-    default: str = "",
-    validate: Callable[[str], bool | str] | None = None,
-    style: BaseStyle | None = None,
+    default: str,
+    validate: Callable[[str], bool | str],
+    style: BaseStyle,
 ) -> str | None:
     """Ask for free text with suggestions listed under the input."""
     state = _State(suggestions=list(dict.fromkeys(suggestions)))
@@ -118,7 +118,7 @@ def _lines(state: _State, typed: str) -> StyleAndTextTuples:
 def _bindings(
     state: _State,
     buffer: Buffer,
-    validate: Callable[[str], bool | str] | None,
+    validate: Callable[[str], bool | str],
 ) -> KeyBindings:
     """Return the keys: move the highlight, complete, accept, cancel."""
     bindings = KeyBindings()
@@ -140,7 +140,7 @@ def _bindings(
     @bindings.add("enter")
     def _accept(event: KeyPressEvent) -> None:
         value = _chosen(state, buffer.text, first=False) or buffer.text
-        verdict = validate(value) if validate is not None else True
+        verdict = validate(value)
         if verdict is not True:
             state.error = str(verdict)
             return

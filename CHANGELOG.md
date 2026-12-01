@@ -7,6 +7,13 @@ version).
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** `Interview.document` takes the command's `annotations`, so the whole `--questions`
+  document is built in one place; the document's `rules` explain `annotations`.
+- **Breaking:** `Interaction.resolve` and `Interaction` require `declared`. Without it every
+  consent failed, so the default was a trap.
+
 ## [0.2.1] - 2026-12-01
 
 ### Fixed

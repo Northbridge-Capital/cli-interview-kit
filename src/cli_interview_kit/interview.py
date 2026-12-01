@@ -25,7 +25,7 @@ from __future__ import annotations
 import argparse
 import string
 from collections.abc import Callable, Mapping, Sequence
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
 from pydantic import Field, field_serializer, model_validator
 
@@ -41,7 +41,7 @@ QuestionKind = Literal[
 ]
 """How a question is answered; ``HOW_TO_ANSWER`` gives each kind's flag form."""
 
-HOW_TO_ANSWER: dict[str, str] = {
+HOW_TO_ANSWER: dict[QuestionKind, str] = {
     "text": "--flag VALUE",
     "select": "--flag CHOICE",
     "multiselect": "repeat --flag CHOICE; omitted means every choice",
@@ -93,6 +93,7 @@ RULES: tuple[str, ...] = (
     "it is local, otherwise the CLI checks the answer when it runs.",
     "prompted false: a setting the terminal interview never asks.",
     "consents: confirmations the run may need, given by --yes.",
+    "annotations: strings the app attaches to the command; the app defines what they mean.",
 )
 """What the fields of the ``--questions`` document mean."""
 
@@ -115,10 +116,15 @@ Facts = Callable[[Mapping[str, Any]], Mapping[str, Any]]
 _COLLECTIONS = frozenset({"multiselect", "list", "pairs", "per_item", "custom"})
 """Kinds answered by a repeated flag."""
 
-_TAKES_CHOICES = frozenset({"select", "multiselect", "per_item"})
+_CHOSEN = frozenset({"select", "multiselect"})
+"""Kinds answered by choosing: they need choices and may take ``flag_choices_from``."""
+
+_TAKES_CHOICES = _CHOSEN | {"per_item"}
 _TAKES_SUGGESTIONS = frozenset({"text", "list", "per_item"})
 _TAKES_VALIDATOR = frozenset({"text", "list", "pairs", "per_item"})
-_TAKES_DEFAULT_FROM = frozenset({"text", "select", "per_item"})
+_STRING_DEFAULTS = frozenset({"text", "select", "per_item"})
+"""Kinds whose default is a string, so it may also come from a ``default_from`` source."""
+
 _TEXT_ANSWERS = frozenset({"text", "select"})
 """Kinds whose answer is one string, so a default may reference it."""
 
@@ -294,15 +300,15 @@ class Question(FrozenModel):
         rules: list[tuple[bool, str]] = [
             (
                 bool(self.choices or self.choices_from) and kind not in _TAKES_CHOICES,
-                "only select, multiselect and per_item questions take choices",
+                f"only {_listed(_TAKES_CHOICES)} questions take choices",
             ),
             (
-                kind in ("select", "multiselect") and not (self.choices or self.choices_from),
+                kind in _CHOSEN and not (self.choices or self.choices_from),
                 f"a {kind} question needs choices or choices_from",
             ),
             (
-                self.flag_choices_from is not None and kind not in ("select", "multiselect"),
-                "only select and multiselect questions take flag_choices_from",
+                self.flag_choices_from is not None and kind not in _CHOSEN,
+                f"only {_listed(_CHOSEN)} questions take flag_choices_from",
             ),
             (
                 (kind == "per_item") != (self.items_from is not None),
@@ -314,15 +320,15 @@ class Question(FrozenModel):
             ),
             (
                 self.suggestions_from is not None and kind not in _TAKES_SUGGESTIONS,
-                "only text, list and per_item questions take suggestions_from",
+                f"only {_listed(_TAKES_SUGGESTIONS)} questions take suggestions_from",
             ),
             (
                 self.validator is not None and kind not in _TAKES_VALIDATOR,
-                "only text, list, pairs and per_item questions take a validator",
+                f"only {_listed(_TAKES_VALIDATOR)} questions take a validator",
             ),
             (
-                self.default_from is not None and kind not in _TAKES_DEFAULT_FROM,
-                "only text, select and per_item questions take default_from",
+                self.default_from is not None and kind not in _STRING_DEFAULTS,
+                f"only {_listed(_STRING_DEFAULTS)} questions take default_from",
             ),
             (
                 self.default is not None and self.default_from is not None,
@@ -400,9 +406,15 @@ def _default_fits(kind: QuestionKind, default: object) -> bool:
         return isinstance(default, bool)
     if kind == "int":
         return isinstance(default, int) and not isinstance(default, bool)
-    if kind in ("text", "select", "per_item"):
+    if kind in _STRING_DEFAULTS:
         return isinstance(default, str)
     return False
+
+
+def _listed(kinds: frozenset[str]) -> str:
+    """Name some kinds in declaration order, as ``a, b and c``."""
+    ordered = [kind for kind in get_args(QuestionKind) if kind in kinds]
+    return ordered[0] if len(ordered) == 1 else f"{', '.join(ordered[:-1])} and {ordered[-1]}"
 
 
 class CustomKind(FrozenModel):
@@ -559,7 +571,7 @@ class Interview(FrozenModel):
             elif question.kind == "int":
                 kwargs["type"] = int
             if (
-                question.kind in ("select", "multiselect")
+                question.kind in _CHOSEN
                 and question.choices_from is None
                 and question.flag_choices_from is None
             ):
@@ -620,7 +632,12 @@ class Interview(FrozenModel):
             context.update(self.facts(context))
         return context
 
-    def document(self, command_line: str, options: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    def document(
+        self,
+        command_line: str,
+        options: Sequence[Mapping[str, Any]],
+        annotations: Mapping[str, str],
+    ) -> dict[str, Any]:
         """Return the interview as the document ``--questions`` prints.
 
         Parameters
@@ -629,6 +646,8 @@ class Interview(FrozenModel):
             How the command is invoked, e.g. ``mytool deploy``.
         options
             The command's plain options, described.
+        annotations
+            The command's annotations, as they are.
 
         Returns
         -------
@@ -651,6 +670,7 @@ class Interview(FrozenModel):
             },
             "consents": [consent.model_dump(mode="json") for consent in self.consents],
             "options": list(options),
+            "annotations": dict(annotations),
         }
 
     def _describe(self, question: Question) -> dict[str, Any]:
@@ -949,7 +969,8 @@ class _Asker:
 
     def _custom(self, question: Question, flag_value: list[str] | None) -> Any:
         """Answer a ``custom`` question with its kind's parser or prompt."""
-        kind = self._interview.custom_kinds[str(question.custom)]
+        assert question.custom is not None  # noqa: S101 -- Question._check_kind requires it
+        kind = self._interview.custom_kinds[question.custom]
         if flag_value:
             return kind.parse(flag_value)
         if self._can_prompt:
