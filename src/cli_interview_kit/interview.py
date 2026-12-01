@@ -597,6 +597,8 @@ class Interview(FrozenModel):
             validation, or a run that cannot prompt misses a required answer.
         """
         asker = _Asker(self, console, interaction.can_prompt)
+        # A question the interview never asks is answered exactly as an unattended run would.
+        unasked = _Asker(self, console, can_prompt=False)
         answers: dict[str, Any] = {}
         for question in self.questions:
             flag_value = flag_values.get(question.key)
@@ -607,10 +609,8 @@ class Interview(FrozenModel):
                         f"when {question.describe_conditions()}."
                     )
                 continue
-            if not question.prompted and not _supplied(flag_value):
-                answers[question.key] = asker.unprompted(question, answers)
-                continue
-            answers[question.key] = asker.ask(question, flag_value, answers)
+            answering = asker if question.prompted or _supplied(flag_value) else unasked
+            answers[question.key] = answering.ask(question, flag_value, answers)
         return answers
 
     def _context(self, answers: Mapping[str, Any], options: Mapping[str, Any]) -> dict[str, Any]:
@@ -714,17 +714,6 @@ class _Asker:
             case "custom":
                 return self._custom(question, flag_value)
 
-    def unprompted(self, question: Question, answers: Mapping[str, Any]) -> Any:
-        """Answer a question the interview never asks and no flag answered."""
-        # It takes its default, resolved like any other; a collection is empty.
-        if question.kind in ("list", "multiselect"):
-            return []
-        if question.kind in ("pairs", "per_item"):
-            return {}
-        if question.kind in _TAKES_DEFAULT_FROM:
-            return self._default(question, answers)
-        return question.default
-
     def _validator(self, question: Question) -> Validator:
         """Return the checks every answer to ``question`` must pass."""
         return all_of(non_empty if question.required else None, question.validator)
@@ -795,7 +784,7 @@ class _Asker:
 
     def _select(
         self, question: Question, flag_value: str | None, answers: Mapping[str, Any]
-    ) -> str:
+    ) -> str | None:
         """Answer a ``select`` question from its flag, a prompt, or its default."""
         if flag_value is not None:
             allowed = self._flag_choices(question, answers)
@@ -814,7 +803,9 @@ class _Asker:
             return self._console.select(question.prompt, choices, label=self._label(question))
         default = self._default(question, answers)
         if default is None:
-            raise self._missing(question)
+            if question.required:
+                raise self._missing(question)
+            return None
         if default not in self._flag_choices(question, answers):
             raise CliError(
                 f"{question.flag}: its default '{default}' is not one of "
@@ -925,19 +916,30 @@ class _Asker:
     ) -> str:
         """Answer a ``per_item`` question for one item."""
         label = f"{question.flag} {item}=..."
+        choices = self._choices(question, answers, item)
         if flag_value is not None:
-            return self._checked(question, flag_value, label)
+            value = self._checked(question, flag_value, label)
+            if choices and value not in choices:
+                raise CliError(f"{label} '{value}' must be one of: {', '.join(choices)}.")
+            return value
         default = self._default(question, answers, item)
+        prompt = question.prompt.format(item=item)
+        if len(choices) == 1:
+            self._console.info(f"{prompt}: {self._label(question)(choices[0])}")
+            return choices[0]
+        if choices and self._can_prompt:
+            return self._console.select(prompt, choices, label=self._label(question))
         if self._can_prompt:
-            prompt = question.prompt.format(item=item)
-            choices = self._choices(question, answers, item)
-            if len(choices) > 1:
-                return self._console.select(prompt, choices, label=self._label(question))
             return self._console.text(
                 prompt,
                 default=default or "",
                 validate=self._validator(question),
                 suggestions=self._source(question.suggestions_from, answers, item),
+            )
+        if choices and default is not None and default not in choices:
+            raise CliError(
+                f"{label}: its default '{default}' is not one of {', '.join(choices)}; "
+                f"pass {question.flag} {item}=VALUE."
             )
         if default is None:
             if question.required:

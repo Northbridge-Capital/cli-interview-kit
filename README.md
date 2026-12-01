@@ -92,7 +92,7 @@ From a clone, run `just example new` or `just example new --questions`.
 | `Command` | One command: plain `Option`s, an `Interview`, a `run` function, and any subcommands. |
 | `Interview` | The command's `Question`s in order, the `Consent`s it may ask for, and the sources of dynamic choices and defaults. |
 | `Question` | One answer the command needs. Its flag is derived from its key (`max_workers` is `--max-workers`). |
-| `Consent` | A confirmation before something hard to undo, such as deleting. Given by `--yes`, never by a default. |
+| `Consent` | A confirmation before something hard to undo, such as deleting. Given by `--yes` or a person; with nobody to ask, only a declared `safe_default` answers it. |
 | `Option` | A flag that chooses what the command does (`--dry-run`) rather than an answer the user could be asked. |
 
 The run function receives an `Invocation` with the `answers`, the `options`, the `console` to
@@ -103,13 +103,13 @@ print and ask through, and the `interaction` to pass to `Consent.ask`.
 | `kind` | Answer | Flag |
 |---|---|---|
 | `text` | `str` | `--flag VALUE` |
-| `select` | one of `choices` | `--flag CHOICE` |
+| `select` | one of `choices`; `None` if optional and unanswered | `--flag CHOICE` |
 | `multiselect` | `list[str]`; every choice if omitted | repeat `--flag CHOICE` |
 | `confirm` | `bool` | `--flag` or `--no-flag` |
 | `int` | `int` or `None` | `--flag NUMBER` |
 | `list` | `list[str]` | repeat `--flag VALUE` |
 | `pairs` | `dict[str, str]` | repeat `--flag KEY=VALUE` |
-| `per_item` | `dict[str, str]`, one value per item of a source | repeat `--flag ITEM=VALUE` |
+| `per_item` | `dict[str, str]`, one value per item of a source, one of `choices` if it has any | repeat `--flag ITEM=VALUE` |
 | `custom` | whatever your `CustomKind` parses | your `CustomKind.flag_form` |
 
 A question can also have:

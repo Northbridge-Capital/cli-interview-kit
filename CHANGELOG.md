@@ -7,6 +7,17 @@ version).
 
 ## [Unreleased]
 
+### Fixed
+
+- A question the interview never asks (`prompted=False`) is answered exactly as an unattended run
+  answers it. An unanswered `multiselect` is now every choice, as documented (it was `[]`), and
+  a `per_item` question now takes its `default` for each item (it was `{}`).
+- A `per_item` answer must be one of the question's choices, from a flag or a default; with a
+  single choice it is taken, as for `select`.
+- An optional `select` that nobody answers and that has no default is `None`; it no longer fails
+  as if it were required.
+- The README said a consent is never given by a default; a declared `safe_default` is.
+
 ## [0.2.0] - 2026-12-01
 
 ### Added
