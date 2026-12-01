@@ -7,6 +7,13 @@ version).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-01
+
+### Added
+
+- The README says why the kit exists: one reviewed path for people, CI and AI agents, and why
+  a CLI rather than an MCP server.
+
 ### Changed
 
 - Every pydantic field is described in `Field(description=...)` rather than in its class's
