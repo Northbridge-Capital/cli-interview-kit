@@ -14,6 +14,18 @@ Build Python command-line tools whose prompts are declared once and answered in 
 - **by an AI assistant**: `--questions` prints the interview as JSON, the assistant asks the user
   in its own chat and runs the command with their answers.
 
+## Why
+
+AI agents now write and run much of our code, and they are quick to improvise: a new script for
+every task, each one code nobody reviewed. cli-interview-kit turns a team's standard operations
+into commands declared once, with the questions they ask and the consents they need. A person
+answers them at a terminal, CI by flags, and an agent by reading `--questions` and asking the
+user in its own chat. Either way, the agent runs the reviewed command instead of inventing one.
+
+**Why a CLI, not an MCP server?** A command costs an agent no context until it is needed: the
+agent loads one command's interview when it uses it, not every tool's schema in every
+conversation. And the same command serves people, CI and agents, with no server to run.
+
 ```python
 from cli_interview_kit import App, Command, Interview, Question
 
