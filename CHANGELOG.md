@@ -7,6 +7,8 @@ version).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-01
+
 ### Added
 
 - `Command.annotations`: free-form string metadata for the app built on the kit (for example,
