@@ -293,12 +293,13 @@ def test_a_required_per_item_answer_fails_naming_the_item(
     assert "--path dev=... is required" in err
 
 
-def test_unprompted_questions_take_their_default() -> None:
+def test_unprompted_questions_are_answered_as_an_unattended_run_would() -> None:
     answers = run(
         question("item", "list", prompted=False),
-        question("tag", "multiselect", choices=("a",), prompted=False),
+        question("tag", "multiselect", choices=("a", "b"), prompted=False),
         question("label", "pairs", prompted=False),
         question("path", "per_item", items_from="envs", prompted=False),
+        question("root", "per_item", items_from="envs", default="/data/{item}", prompted=False),
         question("fast", "confirm", default=True, prompted=False),
         question("name", default="demo"),
         question("package", default="{name}_pkg", prompted=False),
@@ -308,9 +309,10 @@ def test_unprompted_questions_take_their_default() -> None:
     )
     assert answers == {
         "item": [],
-        "tag": [],
+        "tag": ["a", "b"],
         "label": {},
-        "path": {},
+        "path": {"dev": ""},
+        "root": {"dev": "/data/dev"},
         "fast": True,
         "name": "demo",
         "package": "demo_pkg",
@@ -345,3 +347,30 @@ def test_parse_errors_from_custom_kinds_fail_the_run(capsys: pytest.CaptureFixtu
         custom_kinds={"stage": stage},
     )
     assert "--stage: bad q." in err
+
+
+def test_per_item_answers_must_be_among_its_choices(capsys: pytest.CaptureFixture[str]) -> None:
+    envs = {"envs": lambda _a, _i: ["dev"], "sizes": lambda _a, _i: ["s", "m"]}
+    sized = question("size", "per_item", items_from="envs", choices_from="sizes")
+    err = fails(capsys, sized, argv=("--size", "dev=xl"), choices=envs)
+    assert "--size dev=... 'xl' must be one of: s, m" in err
+    assert run(sized, argv=("--size", "dev=m"), choices=envs) == {"size": {"dev": "m"}}
+    bad_default = question(
+        "size", "per_item", items_from="envs", choices_from="sizes", default="xl"
+    )
+    assert "its default 'xl' is not one of s, m" in fails(capsys, bad_default, choices=envs)
+
+
+def test_a_per_item_question_with_one_choice_takes_it() -> None:
+    one = {"envs": lambda _a, _i: ["dev"], "sizes": lambda _a, _i: ["s"]}
+    sized = question("size", "per_item", items_from="envs", choices_from="sizes")
+    assert run(sized, choices=one) == {"size": {"dev": "s"}}
+
+
+def test_an_optional_select_nobody_answers_has_no_answer(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    optional = question("color", "select", choices=("red", "blue"))
+    assert run(optional) == {"color": None}
+    required = question("color", "select", choices=("red", "blue"), required=True)
+    assert "--color is required" in fails(capsys, required)
