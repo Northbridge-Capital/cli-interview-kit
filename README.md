@@ -161,6 +161,10 @@ Point your assistant at the command in your repository's agent instructions, for
 create a project, run `projects new --questions` and follow its `procedure`." The document has a
 `version`, raised when a field changes meaning or is removed.
 
+A command's `annotations` (free-form strings, e.g. `{"myapp.agent": "hand-off"}`) appear in the
+document as they are. The kit never interprets them; they let the app built on it tell an
+assistant things the kit has no opinion on, such as whether it may run the command itself.
+
 ## Output and errors
 
 `Console.print` writes a command's result to stdout. Status lines (`info`, `success`, `warning`,

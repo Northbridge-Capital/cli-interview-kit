@@ -142,6 +142,11 @@ class Command(FrozenModel):
         What the command does; ``None`` for a group of subcommands.
     subcommands
         Nested commands.
+    annotations
+        Free-form metadata for the app built on the kit, such as whether an
+        assistant may run the command. The kit stores it and includes it in
+        ``--questions``, but never interprets it; namespace keys by the app,
+        e.g. ``{"myapp.agent": "hand-off"}``.
     interactive
         Whether the command has questions or consents.
     """
@@ -152,6 +157,7 @@ class Command(FrozenModel):
     interview: Interview = Interview()
     run: Callable[[Invocation], None] | None = None
     subcommands: tuple[Command, ...] = ()
+    annotations: dict[str, str] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def _check_names(self) -> Command:

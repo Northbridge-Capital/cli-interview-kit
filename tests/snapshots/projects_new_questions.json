@@ -325,5 +325,6 @@
       "kind": "switch",
       "help": "Show the project; create nothing."
     }
-  ]
+  ],
+  "annotations": {}
 }

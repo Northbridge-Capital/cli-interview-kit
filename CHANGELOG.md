@@ -7,6 +7,14 @@ version).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-01
+
+### Added
+
+- `Command.annotations`: free-form string metadata for the app built on the kit (for example,
+  whether an AI assistant may run the command). The kit stores it and lists it in the
+  `--questions` document under `annotations`, but never interprets it.
+
 ## [0.1.3] - 2026-11-28
 
 No code changes.
