@@ -44,10 +44,10 @@ class Interaction(FrozenModel):
 
     can_prompt: bool
     consent: bool
-    declared: frozenset[str] = Field(default_factory=frozenset)
+    declared: frozenset[str]
 
     @classmethod
-    def resolve(cls, yes: bool, declared: frozenset[str] = frozenset()) -> Interaction:
+    def resolve(cls, yes: bool, declared: frozenset[str]) -> Interaction:
         """Return the interaction for a run, from ``--yes`` and the terminal.
 
         Parameters

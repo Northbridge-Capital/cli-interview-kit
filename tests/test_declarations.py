@@ -9,6 +9,7 @@ from helpers import question
 from pydantic import ValidationError
 
 from cli_interview_kit import App, Command, Consent, CustomKind, Interview, Option, when
+from cli_interview_kit.command import RESERVED_NAMES
 
 
 @pytest.mark.parametrize(
@@ -191,3 +192,17 @@ def test_declarations_are_immutable() -> None:
 
 def test_version_is_free_for_a_command() -> None:
     Command(name="go", help="Go.", options=(Option(dest="version", help="h"),), run=print)
+
+
+def test_reserved_names_are_exactly_the_flags_the_kit_adds() -> None:
+    interactive = Command(
+        name="go",
+        help="Go.",
+        interview=Interview(questions=(question("name"),)),
+        run=lambda invocation: None,
+    )
+    app = App(name="tool", description="A tool.", version="1", commands=(interactive,))
+    parsed = vars(app.build_parser().parse_args(["go", "--name", "x"]))
+    # argparse never stores --help; everything private to the kit starts with an underscore.
+    stored = {name for name in parsed if not name.startswith("_") and name != "name"}
+    assert stored | {"help"} == RESERVED_NAMES

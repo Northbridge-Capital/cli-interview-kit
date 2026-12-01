@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import get_args
 
 import pytest
 
-from cli_interview_kit import App
+from cli_interview_kit import App, QuestionKind
 
 README = Path(__file__).parent.parent / "README.md"
 
@@ -33,3 +34,9 @@ def test_the_readme_example_behaves_as_shown(capsys: pytest.CaptureFixture[str])
     )
     assert capsys.readouterr().err.strip() == shown
     assert shown in README.read_text(encoding="utf-8")
+
+
+def test_the_readme_lists_every_question_kind() -> None:
+    table = README.read_text(encoding="utf-8").split("### Question kinds", 1)[1].split("\n\n")[1]
+    listed = re.findall(r"^\| `([a-z_]+)` \|", table, re.M)
+    assert listed[1:] == list(get_args(QuestionKind))  # the first row is the header

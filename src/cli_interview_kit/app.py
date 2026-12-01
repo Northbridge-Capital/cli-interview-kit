@@ -164,9 +164,10 @@ class App(FrozenModel):
         options = {option.dest: values.get(option.dest) for option in command.options}
         if values.get("questions"):
             document = command.interview.document(
-                command_line, [option.describe() for option in command.options]
+                command_line,
+                [option.describe() for option in command.options],
+                command.annotations,
             )
-            document["annotations"] = dict(command.annotations)
             _ = sys.stdout.write(json.dumps(document, indent=2) + "\n")
             return
         interaction = Interaction.resolve(
