@@ -7,6 +7,8 @@ version).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-02
+
 ### Fixed
 
 - A `ValueError` raised by an `Option`'s `convert` is reported with its message, as a
