@@ -12,6 +12,8 @@ version).
 - A `ValueError` raised by an `Option`'s `convert` is reported with its message, as a
   validator's is, instead of argparse's generic "invalid value". Any validator can now be an
   option's `convert`.
+- On Windows, a run whose stdin is not a console (e.g. `NUL`, as CI and agents give it) no longer
+  tries to prompt and crash: it runs unattended, as on other systems.
 
 ## [0.3.0] - 2026-12-01
 

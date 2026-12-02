@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import ctypes
 import sys
 
 from pydantic import Field
@@ -46,7 +47,20 @@ class Interaction(FrozenModel):
         -------
         The interaction every question and consent of the run follows.
         """
-        return cls(can_prompt=sys.stdin.isatty() and not yes, consent=yes, declared=declared)
+        return cls(can_prompt=_stdin_is_terminal() and not yes, consent=yes, declared=declared)
+
+
+def _stdin_is_terminal() -> bool:
+    """Whether stdin is a terminal a person types into; Windows calls the ``NUL`` device one too."""
+    if not sys.stdin.isatty():
+        return False
+    if sys.platform != "win32":
+        return True
+    import msvcrt
+
+    mode = ctypes.c_ulong()
+    handle = msvcrt.get_osfhandle(sys.stdin.fileno())
+    return bool(ctypes.windll.kernel32.GetConsoleMode(handle, ctypes.byref(mode)))
 
 
 class Consent(FrozenModel):
