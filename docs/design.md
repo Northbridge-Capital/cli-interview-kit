@@ -61,7 +61,8 @@ internal and may change in any release.
   delete.
 - **The assistant procedure travels with the document.** `--describe` carries the `procedure`
   and `rules`, so the behaviour is the same in every assistant and nothing has to be installed
-  per assistant or per repository.
+  per assistant or per repository. Only a command that asks carries them, with its questions:
+  a plain command's document is its help, examples, options and annotations, a few lines.
 - **One description per command, for every command.** `--describe` is how an agent learns one
   command when it needs it, so a CLI costs no context until then. It was `--questions`, which
   only interactive commands had; the name now fits every command, and there is no alias (`0.x`).

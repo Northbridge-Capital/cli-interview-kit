@@ -229,9 +229,20 @@ class Command(FrozenModel):
 
         Returns
         -------
-        The document: the command's help, examples, options, questions and consents, with
-        the procedure an assistant follows.
+        The document: the command's help, examples, options and annotations; for a command
+        that asks, also its questions and consents with the procedure an assistant follows.
         """
+        # Only a command that asks needs the interview's parts; a plain one stays a few lines.
+        interview: dict[str, Any] = (
+            {
+                "how_to_answer": HOW_TO_ANSWER,
+                "procedure": list(PROCEDURE),
+                "rules": list(RULES),
+                **self.interview.describe(),
+            }
+            if self.interactive
+            else {}
+        )
         return {
             "version": DOCUMENT_VERSION,
             "command": f"{command_line} --yes" if self.interactive else command_line,
@@ -240,10 +251,7 @@ class Command(FrozenModel):
                 {"command": example.shell(command_line), "says": example.says}
                 for example in self.examples
             ],
-            "how_to_answer": HOW_TO_ANSWER,
-            "procedure": list(PROCEDURE),
-            "rules": list(RULES),
-            **self.interview.describe(),
+            **interview,
             "options": [option.describe() for option in self.options],
             "annotations": dict(self.annotations),
         }
