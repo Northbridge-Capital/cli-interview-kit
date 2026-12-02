@@ -16,7 +16,7 @@ def help_of(tool: App, *argv: str, capsys: pytest.CaptureFixture[str]) -> str:
 
 def test_top_level_help_lists_the_commands(capsys: pytest.CaptureFixture[str]) -> None:
     out = help_of(app(question("name")), capsys=capsys)
-    assert out.startswith("usage: tool [-h] [--version] [--debug] {go} ...\n\nA tool.\n")
+    assert out.startswith("usage: tool [-h] [--version] [--debug] COMMAND ...\n\nA tool.\n")
     assert "commands:\n  go\n    Go.\n" in out
 
 
@@ -64,7 +64,7 @@ def test_metavars_override_the_value_name(capsys: pytest.CaptureFixture[str]) ->
 
 def test_print_usage_renders_the_usage_line(capsys: pytest.CaptureFixture[str]) -> None:
     app(question("name")).build_parser().print_usage()
-    assert capsys.readouterr().err == "usage: tool [-h] [--version] [--debug] {go} ...\n"
+    assert capsys.readouterr().err == "usage: tool [-h] [--version] [--debug] COMMAND ...\n"
 
 
 def test_command_help_ends_with_its_examples(capsys: pytest.CaptureFixture[str]) -> None:

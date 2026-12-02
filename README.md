@@ -159,6 +159,9 @@ given.
   a consent with a `safe_default` takes it, and any other fails the run, asking for `--yes`. A
   piped stdin never consents by itself. Asking for a consent the command did not declare raises
   `DeclarationError`, so `--describe` always lists every consent.
+- **A usage error teaches the fix:** after the message come the closest flag or command to a
+  typo, up to two of the command's examples, and its `--describe`, so an agent's second try is
+  right.
 - **Examples** are command lines declared on a command, shown at the end of its `--help` and in
   `--describe`. The app parses every example when it is built, so one that no longer fits the
   command's flags (an unknown flag, a missing value, a wrong choice) fails at once.

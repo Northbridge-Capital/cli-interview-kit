@@ -49,7 +49,7 @@ def test_a_usage_error_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
         APP.main(["new", "--no-such-flag"])
     assert exit_.value.code == 2
     err = capsys.readouterr().err
-    assert err.startswith("usage: projects ")
+    assert err.startswith("usage: projects new ")
     assert "ERROR unrecognized arguments: --no-such-flag" in err
 
 
@@ -252,3 +252,64 @@ def test_every_command_that_runs_can_describe_itself_but_only_one_that_asks_take
         tool.build_parser().parse_args(["group", "plain", "--yes"])
     with pytest.raises(SystemExit):
         tool.build_parser().parse_args(["group", "--describe"])
+
+
+def _usage_error(tool: App, argv: list[str], capsys: pytest.CaptureFixture[str]) -> list[str]:
+    """Run ``argv``, expect a usage error, and return the lines after the usage line."""
+    with pytest.raises(SystemExit) as exit_:
+        tool.main(argv)
+    assert exit_.value.code == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    return captured.err.splitlines()[1:]
+
+
+def test_an_unknown_flag_shows_the_closest_flag_the_examples_and_describe(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert _usage_error(APP, ["new", "--nme", "x"], capsys) == [
+        "ERROR unrecognized arguments: --nme x",
+        "INFO Did you mean `--name`?",
+        "INFO Example: `projects new --yes --name ledger` (Create a library with every default.)",
+        "INFO Example: `projects new --yes --name api --template service --environment prod` "
+        "(Create a service deployed to prod.)",
+        "INFO Run `projects new --describe` for every option.",
+    ]
+
+
+def test_an_unknown_command_is_named_as_one_with_the_closest_command(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with pytest.raises(SystemExit) as exit_:
+        APP.main(["nwe"])
+    assert exit_.value.code == 2
+    assert capsys.readouterr().err == (
+        "usage: projects [-h] [--version] [--debug] COMMAND ...\n"
+        "ERROR invalid command 'nwe' (choose from new, remove)\n"
+        "INFO Did you mean `new`?\n"
+    )
+
+
+def test_a_missing_command_is_named_as_one(capsys: pytest.CaptureFixture[str]) -> None:
+    assert _usage_error(APP, [], capsys) == ["ERROR the following arguments are required: COMMAND"]
+
+
+def test_nothing_close_is_not_guessed_and_at_most_two_examples_show(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    examples = tuple(Example(argv=(f"x{i}",), says=f"Go {i}.") for i in range(3))
+    go = Command(
+        name="go",
+        help="Go.",
+        options=(Option(dest="target", kind="positional", help="h"),),
+        examples=examples,
+        run=Recorder(),
+    )
+    tool = App(name="tool", description="", version="1", commands=(go,))
+    lines = _usage_error(tool, ["go", "x", "--zzzzzz"], capsys)
+    assert lines == [
+        "ERROR unrecognized arguments: --zzzzzz",
+        "INFO Example: `tool go x0` (Go 0.)",
+        "INFO Example: `tool go x1` (Go 1.)",
+        "INFO Run `tool go --describe` for every option.",
+    ]
