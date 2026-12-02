@@ -23,7 +23,7 @@ user in its own chat, with the same validation and the same safety rules in all 
 | F8 | One error policy with fixed exit codes: 0 success, 1 failure, 2 usage error, 130 interrupted; `--debug` shows the traceback. | `tests/test_app.py` |
 | F9 | Results go to stdout and status lines to stderr; user input in a status line is never read as markup. | `tests/test_console.py`, `test_messages_are_never_read_as_markup` |
 | F10 | A command's examples are shown in its `--help` and `--describe`, and an example its command's parser rejects fails the app when it is built. | `test_command_help_ends_with_its_examples`, `test_an_example_the_command_rejects_fails_the_declaration`, `test_a_subcommand_s_example_is_checked_under_its_full_command_line` |
-| F11 | A usage error is reported by the command it concerns and teaches the fix: the closest flag or command to a typo, up to two of the command's examples, and its `--describe`. | `test_an_unknown_flag_shows_the_closest_flag_the_examples_and_describe`, `test_an_unknown_command_shows_the_closest_command`, `test_nothing_close_is_not_guessed_and_at_most_two_examples_show` |
+| F11 | A usage error is reported by the command it concerns, names an unknown or missing command as a command, and teaches the fix: the closest flag or command to a typo, up to two of the command's examples, and its `--describe`. | `test_an_unknown_flag_shows_the_closest_flag_the_examples_and_describe`, `test_an_unknown_command_is_named_as_one_with_the_closest_command`, `test_a_missing_command_is_named_as_one`, `test_nothing_close_is_not_guessed_and_at_most_two_examples_show` |
 
 ## Non-functional requirements
 

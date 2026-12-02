@@ -277,9 +277,21 @@ def test_an_unknown_flag_shows_the_closest_flag_the_examples_and_describe(
     ]
 
 
-def test_an_unknown_command_shows_the_closest_command(capsys: pytest.CaptureFixture[str]) -> None:
-    lines = _usage_error(APP, ["nwe"], capsys)
-    assert lines[1:] == ["INFO Did you mean `new`?"]
+def test_an_unknown_command_is_named_as_one_with_the_closest_command(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with pytest.raises(SystemExit) as exit_:
+        APP.main(["nwe"])
+    assert exit_.value.code == 2
+    assert capsys.readouterr().err == (
+        "usage: projects [-h] [--version] [--debug] COMMAND ...\n"
+        "ERROR invalid command 'nwe' (choose from new, remove)\n"
+        "INFO Did you mean `new`?\n"
+    )
+
+
+def test_a_missing_command_is_named_as_one(capsys: pytest.CaptureFixture[str]) -> None:
+    assert _usage_error(APP, [], capsys) == ["ERROR the following arguments are required: COMMAND"]
 
 
 def test_nothing_close_is_not_guessed_and_at_most_two_examples_show(

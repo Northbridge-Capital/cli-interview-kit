@@ -19,6 +19,9 @@ version).
   ("Did you mean `--name`?"), up to two of the command's examples, and the command's
   `--describe`. An unknown flag is now reported by its command, with that command's usage line,
   instead of by the program.
+- An unknown or missing command is named as one ("invalid command 'nwe' (choose from new,
+  remove)", "required: COMMAND"), not by the kit's internal argument name; usage lines show
+  `COMMAND` where they listed every command.
 
 ### Changed
 

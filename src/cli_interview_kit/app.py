@@ -26,7 +26,7 @@ _COMMAND = "_cik_command"
 _PATH = "_cik_path"
 _PARSER = "_cik_parser"
 _UNRECOGNIZED = re.compile(r"unrecognized arguments: (.+)")
-_INVALID_CHOICE = re.compile(r"invalid choice: '([^']*)'")
+_INVALID_COMMAND = re.compile(r"invalid command '([^']*)'")
 
 
 class _ArgumentParser(argparse.ArgumentParser):
@@ -46,6 +46,13 @@ class _ArgumentParser(argparse.ArgumentParser):
         """Print the usage line through rich, ignoring ``file``."""
         _ = file
         print_usage(self)
+
+    def _check_value(self, action: argparse.Action, value: Any) -> None:
+        """Reject a value outside its choices, naming an unknown command as a command."""
+        if isinstance(action, argparse._SubParsersAction) and value not in action.choices:
+            choices = ", ".join(action.choices)
+            raise argparse.ArgumentError(None, f"invalid command '{value}' (choose from {choices})")
+        super()._check_value(action, value)
 
     def error(self, message: str) -> NoReturn:
         """Print the usage, the message and how to get it right, then exit with status 2."""
@@ -215,7 +222,9 @@ def _add_commands(
     required: bool,
 ) -> None:
     """Add a subparser for each command, recursively."""
-    subparsers = parser.add_subparsers(dest=f"_cik_{len(path)}", required=required)
+    subparsers = parser.add_subparsers(
+        dest=f"_cik_{len(path)}", metavar="COMMAND", required=required
+    )
     for command in commands:
         sub = subparsers.add_parser(command.name, help=command.help, description=command.help)
         sub.examples = command.examples
@@ -300,7 +309,7 @@ def _closest(message: str, actions: Sequence[argparse.Action]) -> str | None:
         words = unrecognized.group(1).split()
         typo = next((w for w in words if w.startswith("-")), words[0]).split("=")[0]
         names = [flag for action in actions for flag in action.option_strings]
-    elif invalid := _INVALID_CHOICE.search(message):
+    elif invalid := _INVALID_COMMAND.search(message):
         typo = invalid.group(1)
         names = [
             name
