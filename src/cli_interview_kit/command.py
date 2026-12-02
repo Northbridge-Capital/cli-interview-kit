@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shlex
 from collections.abc import Callable
 from typing import Any, Literal
 
@@ -10,12 +11,18 @@ from pydantic import Field, model_validator
 from cli_interview_kit._model import FrozenModel
 from cli_interview_kit.console import Console
 from cli_interview_kit.interaction import Interaction
-from cli_interview_kit.interview import Interview
+from cli_interview_kit.interview import (
+    DOCUMENT_VERSION,
+    HOW_TO_ANSWER,
+    PROCEDURE,
+    RULES,
+    Interview,
+)
 
-RESERVED_NAMES = frozenset({"help", "debug", "yes", "questions"})
+RESERVED_NAMES = frozenset({"help", "debug", "yes", "describe"})
 """Names no option or question may take.
 
-``--help``, ``--yes`` and ``--questions`` are a command's own flags, and
+``--help``, ``--yes`` and ``--describe`` are a command's own flags, and
 ``debug`` is where the app's ``--debug`` lands in the parsed arguments every
 command shares. ``--version`` exists only on the app and stores nothing, so
 ``version`` is free.
@@ -37,7 +44,7 @@ class Option(FrozenModel):
     Methods
     -------
     describe
-        Describe the option as ``--questions`` lists it.
+        Describe the option as ``--describe`` lists it.
     """
 
     dest: str = Field(
@@ -90,13 +97,50 @@ class Option(FrozenModel):
         return "--" + self.dest.replace("_", "-")
 
     def describe(self) -> dict[str, Any]:
-        """Describe the option as ``--questions`` lists it.
+        """Describe the option as ``--describe`` lists it.
 
         Returns
         -------
         The option's flag, kind and help.
         """
         return {"flag": self.flag, "kind": self.kind, "help": self.help}
+
+
+class Example(FrozenModel):
+    """A command line that runs a command, shown in ``--help`` and ``--describe``.
+
+    The app checks every example against the command's parser when it is built, so an
+    example that no longer parses fails at once instead of misleading its reader.
+
+    Methods
+    -------
+    shell
+        Return the example as a shell command line.
+    """
+
+    argv: tuple[str, ...] = Field(
+        description=(
+            "The arguments after the program and command names, one string each, "
+            'e.g. ``("--name", "billing")``.'
+        )
+    )
+    says: str = Field(
+        min_length=1, max_length=80, description="What the example does, in one sentence."
+    )
+
+    def shell(self, command_line: str) -> str:
+        """Return the example as a shell command line.
+
+        Parameters
+        ----------
+        command_line
+            How the command is invoked, e.g. ``mytool deploy``.
+
+        Returns
+        -------
+        The command line with the example's arguments quoted for a POSIX shell.
+        """
+        return " ".join(filter(None, (command_line, shlex.join(self.argv))))
 
 
 class Invocation(FrozenModel):
@@ -119,6 +163,11 @@ class Command(FrozenModel):
     ----------
     interactive
         Whether the command has questions or consents.
+
+    Methods
+    -------
+    document
+        Return what ``--describe`` prints: everything needed to run the command.
     """
 
     name: str = Field(
@@ -128,20 +177,21 @@ class Command(FrozenModel):
     options: tuple[Option, ...] = Field(default=(), description="Plain options and positionals.")
     interview: Interview = Field(
         default=Interview(),
-        description=(
-            "Questions and consents. A command with any gets ``--yes`` and ``--questions``."
-        ),
+        description=("Questions and consents. A command with any gets ``--yes``."),
     )
     run: Callable[[Invocation], None] | None = Field(
         default=None, description="What the command does; ``None`` for a group of subcommands."
     )
     subcommands: tuple[Command, ...] = Field(default=(), description="Nested commands.")
+    examples: tuple[Example, ...] = Field(
+        default=(), description="Command lines that run the command, checked when the app is built."
+    )
     annotations: dict[str, str] = Field(
         default_factory=dict,
         description=(
             "Free-form metadata for the app built on the kit, such as whether an "
             "assistant may run the command. The kit stores it and includes it in "
-            "``--questions``, but never interprets it; namespace keys by the app, "
+            "``--describe``, but never interprets it; namespace keys by the app, "
             'e.g. ``{"myapp.agent": "hand-off"}``.'
         ),
     )
@@ -168,3 +218,32 @@ class Command(FrozenModel):
     def interactive(self) -> bool:
         """Whether the command has questions or consents."""
         return bool(self.interview.questions or self.interview.consents)
+
+    def document(self, command_line: str) -> dict[str, Any]:
+        """Return what ``--describe`` prints: everything needed to run the command.
+
+        Parameters
+        ----------
+        command_line
+            How the command is invoked, e.g. ``mytool deploy``.
+
+        Returns
+        -------
+        The document: the command's help, examples, options, questions and consents, with
+        the procedure an assistant follows.
+        """
+        return {
+            "version": DOCUMENT_VERSION,
+            "command": f"{command_line} --yes" if self.interactive else command_line,
+            "help": self.help,
+            "examples": [
+                {"command": example.shell(command_line), "says": example.says}
+                for example in self.examples
+            ],
+            "how_to_answer": HOW_TO_ANSWER,
+            "procedure": list(PROCEDURE),
+            "rules": list(RULES),
+            **self.interview.describe(),
+            "options": [option.describe() for option in self.options],
+            "annotations": dict(self.annotations),
+        }

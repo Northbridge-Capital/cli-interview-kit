@@ -9,11 +9,13 @@ import pytest
 from conftest import CTRL_C, Keys
 from helpers import Recorder, app, question
 from projects import APP
+from pydantic import ValidationError
 
 from cli_interview_kit import (
     App,
     CliError,
     Command,
+    Example,
     Invocation,
     Option,
     __version__,
@@ -184,8 +186,8 @@ def test_the_example_reports_cli_errors(capsys: pytest.CaptureFixture[str]) -> N
     assert "'name': 'fresh'" in captured.out
 
 
-def test_questions_print_json_only(capsys: pytest.CaptureFixture[str]) -> None:
-    assert APP.main(["remove", "--questions"]) == 0
+def test_describe_prints_json_only(capsys: pytest.CaptureFixture[str]) -> None:
+    assert APP.main(["remove", "--describe"]) == 0
     captured = capsys.readouterr()
     assert captured.err == ""
     document = json.loads(captured.out)
@@ -197,3 +199,56 @@ def test_questions_print_json_only(capsys: pytest.CaptureFixture[str]) -> None:
             "safe_default": None,
         }
     ]
+
+
+def _with_example(*argv: str, subcommand: bool = False) -> App:
+    """Return an app whose ``go`` command, or ``go sub``, declares one example."""
+    leaf = Command(
+        name="sub" if subcommand else "go",
+        help="Go.",
+        options=(
+            Option(dest="size", help="h", convert=whole_number),
+            Option(dest="color", help="h", choices=("red",)),
+            Option(dest="target", kind="positional", help="h"),
+        ),
+        examples=(Example(argv=argv, says="Go."),),
+        run=Recorder(),
+    )
+    top = Command(name="go", help="Go.", subcommands=(leaf,)) if subcommand else leaf
+    return App(name="tool", description="", version="1", commands=(top,))
+
+
+@pytest.mark.parametrize(
+    ("argv", "problem"),
+    [
+        (("x", "--nope"), "unrecognized arguments: --nope"),
+        (("x", "--size"), "argument --size: expected one argument"),
+        (("x", "--color", "blue"), "argument --color: invalid choice: 'blue'"),
+        (("x", "--size", "lots"), "argument --size: 'lots': Enter a whole number"),
+        ((), "the following arguments are required: target"),
+    ],
+)
+def test_an_example_the_command_rejects_fails_the_declaration(
+    argv: tuple[str, ...], problem: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(ValidationError, match="does not parse") as error:
+        _with_example(*argv)
+    assert problem in str(error.value)
+    assert capsys.readouterr() == ("", "")
+
+
+def test_a_subcommand_s_example_is_checked_under_its_full_command_line() -> None:
+    _ = _with_example("x", "--size", "3", subcommand=True)
+    with pytest.raises(ValidationError, match="example `tool go sub x --nope` does not parse"):
+        _with_example("x", "--nope", subcommand=True)
+
+
+def test_every_command_that_runs_can_describe_itself_but_only_one_that_asks_takes_yes() -> None:
+    plain = Command(name="plain", help="Plain.", run=Recorder())
+    group = Command(name="group", help="Group.", subcommands=(plain,))
+    tool = App(name="tool", description="", version="1", commands=(group,))
+    assert vars(tool.build_parser().parse_args(["group", "plain", "--describe"]))["describe"]
+    with pytest.raises(SystemExit):
+        tool.build_parser().parse_args(["group", "plain", "--yes"])
+    with pytest.raises(SystemExit):
+        tool.build_parser().parse_args(["group", "--describe"])

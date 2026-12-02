@@ -8,7 +8,7 @@ import pytest
 from helpers import question
 from pydantic import ValidationError
 
-from cli_interview_kit import App, Command, Interview, Option
+from cli_interview_kit import App, Command, Example, Interview, Option
 from cli_interview_kit.command import RESERVED_NAMES
 
 
@@ -37,7 +37,7 @@ def test_a_command_runs_something() -> None:
     [
         ((Option(dest="name", help="h"),), (question("name"),)),
         ((Option(dest="yes", kind="switch", help="h"),), ()),
-        ((), (question("questions"),)),
+        ((), (question("describe"),)),
         ((Option(dest="debug", kind="switch", help="h"),), ()),
     ],
 )
@@ -78,3 +78,14 @@ def test_reserved_names_are_exactly_the_flags_the_kit_adds() -> None:
     # argparse never stores --help; everything private to the kit starts with an underscore.
     stored = {name for name in parsed if not name.startswith("_") and name != "name"}
     assert stored | {"help"} == RESERVED_NAMES
+
+
+def test_an_example_is_shown_as_a_quoted_shell_line() -> None:
+    example = Example(argv=("--name", "my project", "--yes"), says="Create it.")
+    assert example.shell("tool new") == "tool new --name 'my project' --yes"
+    assert Example(argv=(), says="Run it.").shell("tool go") == "tool go"
+
+
+def test_an_example_says_what_it_does_in_one_short_sentence() -> None:
+    with pytest.raises(ValidationError, match="at most 80 characters"):
+        Example(argv=(), says="x" * 81)

@@ -18,10 +18,11 @@ user in its own chat, with the same validation and the same safety rules in all 
 | F3 | When nobody can be asked (`--yes`, a non-terminal stdin), each question takes its default, and one with no safe default fails naming its flag. | `test_a_required_answer_nobody_gives_fails_naming_its_flag`, `test_a_run_with_stdin_closed_fails_at_once_instead_of_waiting` |
 | F4 | A consent is given only by `--yes` or a person; with nobody to ask it takes its safe default or fails asking for `--yes`. A command cannot ask for a consent it did not declare. | `test_yes_grants_consent`, `test_without_yes_a_consent_nobody_can_give_fails`, `test_an_undeclared_consent_is_a_declaration_error` |
 | F5 | Questions apply conditionally on earlier answers, options and facts; a flag for a question that does not apply fails the run. | `test_conditions_see_options_and_facts`, `test_a_flag_for_a_question_that_does_not_apply_fails` |
-| F6 | `--questions` prints a versioned JSON document from which any AI assistant can interview the user and run the command: questions, local choices and suggestions, groups, consents, options and a procedure. | `tests/test_questions_document.py` (snapshot), `test_an_agent_runs_the_document_s_command_with_its_answers_as_flags` |
+| F6 | Every command that runs has `--describe`, which prints a versioned JSON document from which any AI assistant can interview the user and run the command: help, examples, questions, local choices and suggestions, groups, consents, options and a procedure. | `tests/test_describe_document.py` (snapshot), `test_a_command_without_questions_is_described_too`, `test_every_command_that_runs_can_describe_itself_but_only_one_that_asks_takes_yes`, `test_an_agent_runs_the_document_s_command_with_its_answers_as_flags` |
 | F7 | A declaration that cannot work is rejected when it is built, naming the question and the problem. | `tests/test_interview.py`, `tests/test_command.py` |
 | F8 | One error policy with fixed exit codes: 0 success, 1 failure, 2 usage error, 130 interrupted; `--debug` shows the traceback. | `tests/test_app.py` |
 | F9 | Results go to stdout and status lines to stderr; user input in a status line is never read as markup. | `tests/test_console.py`, `test_messages_are_never_read_as_markup` |
+| F10 | A command's examples are shown in its `--help` and `--describe`, and an example its command's parser rejects fails the app when it is built. | `test_command_help_ends_with_its_examples`, `test_an_example_the_command_rejects_fails_the_declaration`, `test_a_subcommand_s_example_is_checked_under_its_full_command_line` |
 
 ## Non-functional requirements
 
@@ -40,7 +41,7 @@ user in its own chat, with the same validation and the same safety rules in all 
 - **Terminals:** prompts need a terminal prompt_toolkit supports, which includes the usual ones on
   macOS, Linux and Windows. Without one, the command runs from flags and defaults.
 - **Assistants:** any assistant that can run a shell command and read its output can follow
-  `--questions`; nothing in the package is specific to one assistant.
+  `--describe`; nothing in the package is specific to one assistant.
 - **Repository rules** (managed outside this repo): a code owner must approve every pull
   request, merges are squash-only, `ci-required` must pass, and tags matching `v*` are
   protected. Releases are tags on `main`, published to PyPI and as a GitHub Release (see

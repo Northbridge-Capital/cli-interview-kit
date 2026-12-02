@@ -3,13 +3,15 @@
 ## How it works
 
 ```
+App(...)
+  -> parse every Example against its command's parser; reject one that fails
 App.main(argv)
   -> build_parser(): one argparse subparser per Command
        Option        -> a plain flag or positional
        Question      -> a flag derived from its key, grouped by section
-       interactive   -> --yes and --questions
+       runnable      -> --describe; interactive -> --yes too
   -> parse_args
-  -> --questions?  Interview.document() -> JSON on stdout, exit 0
+  -> --describe?   Command.document() -> JSON on stdout, exit 0
   -> Interaction.resolve(--yes, stdin is a terminal, declared consents)
   -> Interview.run(): for each question in order
        does it apply?    conditions over options, earlier answers and facts
@@ -26,8 +28,8 @@ App.main(argv)
 | Module | Responsibility |
 |---|---|
 | `app.py` | `App`: builds the parser from the commands, dispatches, and owns the error policy and exit codes. |
-| `command.py` | `Command`, `Option` and `Invocation`: what a command is and what its run receives. Checks names do not clash. |
-| `interview.py` | `Question`, `Condition`/`when`, `CustomKind`, `Interview`, and the engine answering questions from flags, prompts or defaults. Renders `--questions`. |
+| `command.py` | `Command`, `Option`, `Example` and `Invocation`: what a command is and what its run receives. Checks names do not clash, and renders `--describe`. |
+| `interview.py` | `Question`, `Condition`/`when`, `CustomKind`, `Interview`, and the engine answering questions from flags, prompts or defaults. Describes the questions for `--describe`. |
 | `interaction.py` | `Interaction` (may the run prompt; did `--yes` consent; which consents are declared) and `Consent`. |
 | `console.py` | `Console`: output to stdout and stderr, and the prompts. |
 | `validators.py` | The `Validator` shape and the built-in validators. |
@@ -44,7 +46,7 @@ internal and may change in any release.
 
 - **Declarations are data.** A command is a frozen pydantic model, not decorated functions. The
   same declaration then yields the parser, the interview, the unattended behaviour and the
-  `--questions` document, and pydantic validates it when it is built. *Rejected:* decorators in
+  `--describe` document, and pydantic validates it when it is built. *Rejected:* decorators in
   the style of Click or Typer, which spread a command's prompts through its code where neither
   the framework nor an assistant can list them.
 - **argparse, not Click or Typer.** The parser is generated, so argparse's standard-library
@@ -57,9 +59,16 @@ internal and may change in any release.
   unattended; a consent allows something hard to undo and is never given by a default unless the
   author declares a safe one. A piped stdin never consents, so `yes | tool delete` does not
   delete.
-- **The assistant procedure travels with the document.** `--questions` carries the `procedure`
+- **The assistant procedure travels with the document.** `--describe` carries the `procedure`
   and `rules`, so the behaviour is the same in every assistant and nothing has to be installed
   per assistant or per repository.
+- **One description per command, for every command.** `--describe` is how an agent learns one
+  command when it needs it, so a CLI costs no context until then. It was `--questions`, which
+  only interactive commands had; the name now fits every command, and there is no alias (`0.x`).
+- **Examples are parsed, never run.** The app parses each example with the command's real parser
+  when it is built, through a parser whose usage errors raise instead of printing and exiting. So
+  an example that drifts from the flags fails every test that builds the app, at no runtime cost
+  and without calling the command.
 - **Validators are plain functions** of the form `(str) -> str` raising `ValueError`. The same
   function checks a prompt answer (shown under the input) and a flag value (fails the run).
   An `Option`'s `convert` follows the same contract: its `ValueError` message becomes the
@@ -76,7 +85,7 @@ internal and may change in any release.
   They have been stable for many releases, and CI runs the help tests on the oldest and newest
   supported Python to catch a change.
 - **Dynamic sources run when needed.** `choices_from` and similar sources are called during the
-  interview, and by `--questions` only when listed in `offline`, so a slow or remote source never
+  interview, and by `--describe` only when listed in `offline`, so a slow or remote source never
   delays the document.
 - **Conditions on facts are checked at run time.** Facts are computed by a function, so a
   condition naming a fact that does not exist is not caught when the declaration is built; it
@@ -87,8 +96,8 @@ internal and may change in any release.
 - **A new question kind** that most apps need belongs in `QuestionKind`, `HOW_TO_ANSWER`, the
   kind rules in `Question._check_kind`, `Interview.add_arguments` and `_Asker`. One app's own
   kind should be a `CustomKind` instead.
-- **A new field in `--questions`** is additive and needs no version change; changing or removing
-  one raises `QUESTIONS_FORMAT_VERSION`, and the snapshot test shows the difference.
+- **A new field in `--describe`** is additive and needs no version change; changing or removing
+  one raises `DOCUMENT_VERSION`, and the snapshot test shows the difference.
 
 Anything that adds a runtime dependency, an option kept "just in case", or a second way to do an
 existing thing should be discussed in an issue first (see CONTRIBUTING.md).

@@ -1,6 +1,6 @@
 """Interviews declared as data: questions, consents, and the engine answering them.
 
-One declaration gives every way of answering: flags, a terminal interview, and ``--questions``.
+One declaration gives every way of answering: flags, a terminal interview, and ``--describe``.
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ HOW_TO_ANSWER: dict[QuestionKind, str] = {
     "per_item": "repeat --flag ITEM=VALUE, one per item of items_from",
     "custom": "see the question's custom kind under custom_kinds",
 }
-"""Each kind's flag form, printed with ``--questions``."""
+"""Each kind's flag form, printed with ``--describe``."""
 
 PROCEDURE: tuple[str, ...] = (
     "You are running this command for a user. Ask them the questions below, "
@@ -60,7 +60,7 @@ PROCEDURE: tuple[str, ...] = (
     "out the flag of an answer that kept its default.",
     "If the run rejects a value, ask that question again with the error, then rerun.",
 )
-"""How an assistant runs a command for a user, printed with ``--questions``.
+"""How an assistant runs a command for a user, printed with ``--describe``.
 
 The procedure travels with the document, so any assistant that can run a
 shell command can follow it, whichever tool it is.
@@ -77,11 +77,12 @@ RULES: tuple[str, ...] = (
     "prompted false: a setting the terminal interview never asks.",
     "consents: confirmations the run may need, given by --yes.",
     "annotations: strings the app attaches to the command; the app defines what they mean.",
+    "examples: command lines that run the command, each checked against its flags.",
 )
-"""What the fields of the ``--questions`` document mean."""
+"""What the fields of the ``--describe`` document mean."""
 
-QUESTIONS_FORMAT_VERSION = 1
-"""The ``version`` of the ``--questions`` document.
+DOCUMENT_VERSION = 1
+"""The ``version`` of the ``--describe`` document.
 
 Raised when a field changes meaning or is removed, so an assistant reading
 the document can tell; adding a field does not raise it.
@@ -255,7 +256,7 @@ class Question(FrozenModel):
         default=None,
         description=(
             "A ``choices`` source of suggested values for a free-text answer: "
-            "listed under the input in a terminal and by ``--questions``, never "
+            "listed under the input in a terminal and by ``--describe``, never "
             "enforced."
         ),
     )
@@ -415,7 +416,7 @@ class CustomKind(FrozenModel):
     """
 
     flag_form: str = Field(
-        min_length=1, description="How one flag value is written, for help and ``--questions``."
+        min_length=1, description="How one flag value is written, for help and ``--describe``."
     )
     parse: Callable[[list[str]], Any] = Field(
         description="Turns the flag's values into the answer; raises ``CliError``."
@@ -439,8 +440,8 @@ class Interview(FrozenModel):
         Add one flag per question to a parser, grouped by section.
     run
         Answer every applicable question from its flag, a prompt, or its default.
-    document
-        Return the interview as the document ``--questions`` prints.
+    describe
+        Return the interview's part of the ``--describe`` document.
     """
 
     questions: tuple[Question, ...] = Field(
@@ -458,7 +459,7 @@ class Interview(FrozenModel):
     offline: frozenset[str] = Field(
         default=frozenset(),
         description=(
-            "The choice sources that are local and cheap: ``--questions`` lists "
+            "The choice sources that are local and cheap: ``--describe`` lists "
             "their values and only names the others."
         ),
     )
@@ -622,33 +623,14 @@ class Interview(FrozenModel):
             context.update(self.facts(context))
         return context
 
-    def document(
-        self,
-        command_line: str,
-        options: Sequence[Mapping[str, Any]],
-        annotations: Mapping[str, str],
-    ) -> dict[str, Any]:
-        """Return the interview as the document ``--questions`` prints.
-
-        Parameters
-        ----------
-        command_line
-            How the command is invoked, e.g. ``mytool deploy``.
-        options
-            The command's plain options, described.
-        annotations
-            The command's annotations, as they are.
+    def describe(self) -> dict[str, Any]:
+        """Return the interview's part of the ``--describe`` document.
 
         Returns
         -------
-        The document: the questions, consents and options, with how an assistant asks them.
+        The questions with their local values, the custom kinds, the groups and the consents.
         """
         return {
-            "version": QUESTIONS_FORMAT_VERSION,
-            "command": f"{command_line} --yes",
-            "how_to_answer": HOW_TO_ANSWER,
-            "procedure": list(PROCEDURE),
-            "rules": list(RULES),
             "questions": [self._describe(question) for question in self.questions],
             "custom_kinds": {name: kind.flag_form for name, kind in self.custom_kinds.items()},
             "groups": {
@@ -659,8 +641,6 @@ class Interview(FrozenModel):
                 for name, covers in self.groups.items()
             },
             "consents": [consent.model_dump(mode="json") for consent in self.consents],
-            "options": list(options),
-            "annotations": dict(annotations),
         }
 
     def _describe(self, question: Question) -> dict[str, Any]:

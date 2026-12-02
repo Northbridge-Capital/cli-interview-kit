@@ -23,7 +23,7 @@ body:
       options:
         - At a terminal (prompts)
         - By flags, with nobody to ask (CI, a pipe, --yes)
-        - By an AI assistant reading --questions
+        - By an AI assistant reading --describe
         - Not about answering (help, output, errors)
     validations:
       required: true

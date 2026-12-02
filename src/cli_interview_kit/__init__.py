@@ -7,7 +7,7 @@ from importlib.metadata import version as _version
 
 from cli_interview_kit._prompts import parse_kv
 from cli_interview_kit.app import App
-from cli_interview_kit.command import Command, Invocation, Option
+from cli_interview_kit.command import Command, Example, Invocation, Option
 from cli_interview_kit.console import Console
 from cli_interview_kit.errors import CliError, DeclarationError
 from cli_interview_kit.interaction import Consent, Interaction
@@ -37,6 +37,7 @@ __all__ = [
     "CustomKind",
     "DeclarationError",
     "DefaultSource",
+    "Example",
     "Facts",
     "Interaction",
     "Interview",

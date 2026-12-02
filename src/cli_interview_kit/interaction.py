@@ -66,7 +66,7 @@ def _stdin_is_terminal() -> bool:
 class Consent(FrozenModel):
     """A confirmation a command may need before it acts.
 
-    Declared on the command's ``Interview`` so ``--questions`` lists it: an
+    Declared on the command's ``Interview`` so ``--describe`` lists it: an
     assistant describes it to the user first and passes ``--yes`` only once
     they agree.
 
@@ -79,7 +79,7 @@ class Consent(FrozenModel):
     key: str = Field(min_length=1, description="Stable identifier.")
     when: str = Field(
         min_length=1,
-        description="When the command asks for it and what it allows, for ``--questions``.",
+        description="When the command asks for it and what it allows, for ``--describe``.",
     )
     safe_default: bool | None = Field(
         default=None,
@@ -117,7 +117,7 @@ class Consent(FrozenModel):
         if self.key not in interaction.declared:
             raise DeclarationError(
                 f"Consent '{self.key}' is not declared on the running command's "
-                "Interview, so --questions cannot list it."
+                "Interview, so --describe cannot list it."
             )
         if interaction.consent:
             return True

@@ -8,14 +8,14 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from typing import Any, NoReturn
 
 from pydantic import Field, model_validator
 
 from cli_interview_kit._help import print_help, print_usage
 from cli_interview_kit._model import FrozenModel
-from cli_interview_kit.command import Command, Invocation, Option
+from cli_interview_kit.command import Command, Example, Invocation, Option
 from cli_interview_kit.console import Console
 from cli_interview_kit.errors import CliError
 from cli_interview_kit.interaction import Interaction
@@ -29,10 +29,13 @@ class _ArgumentParser(argparse.ArgumentParser):
 
     # add_subparsers() gives every subparser its parent's class, so this covers every command.
 
+    examples: tuple[Example, ...] = ()
+    """The examples of the command this parser parses, for its help."""
+
     def print_help(self, file: object = None) -> None:
         """Print the help through rich, ignoring ``file``."""
         _ = file
-        print_help(self)
+        print_help(self, [(e.shell(self.prog), e.says) for e in self.examples])
 
     def print_usage(self, file: object = None) -> None:
         """Print the usage line through rich, ignoring ``file``."""
@@ -44,6 +47,18 @@ class _ArgumentParser(argparse.ArgumentParser):
         print_usage(self)
         Console().error(message)
         self.exit(2)
+
+
+class _Unparsable(Exception):
+    """An example the command's parser rejects."""
+
+
+class _CheckingParser(_ArgumentParser):
+    """A parser that raises on a usage error instead of printing it and exiting."""
+
+    def error(self, message: str) -> NoReturn:
+        """Raise the message, so checking an example never prints or exits."""
+        raise _Unparsable(message)
 
 
 class App(FrozenModel):
@@ -71,10 +86,21 @@ class App(FrozenModel):
 
     @model_validator(mode="after")
     def _check_commands(self) -> App:
-        """Reject duplicate top-level command names."""
+        """Reject duplicate top-level command names, and examples their command rejects."""
         names = [command.name for command in self.commands]
         if duplicated := sorted({n for n in names if names.count(n) > 1}):
             raise ValueError(f"App '{self.name}' has duplicate commands: {duplicated}.")
+        parser = self._build(_CheckingParser)
+        problems: list[str] = []
+        for path, command in _walk(self.commands, ()):
+            for example in command.examples:
+                try:
+                    _ = parser.parse_args([*path, *example.argv])
+                except _Unparsable as error:
+                    line = example.shell(" ".join((self.name, *path)))
+                    problems.append(f"example `{line}` does not parse: {error}")
+        if problems:
+            raise ValueError("; ".join(problems) + ".")
         return self
 
     def main(self, argv: Sequence[str] | None = None) -> int:
@@ -124,7 +150,11 @@ class App(FrozenModel):
         -------
         The parser, with ``--version``, ``--debug`` and one subparser per command.
         """
-        parser = _ArgumentParser(prog=self.name, description=self.description)
+        return self._build(_ArgumentParser)
+
+    def _build(self, parser_class: type[_ArgumentParser]) -> _ArgumentParser:
+        """Return the parser for every declared command, every parser of ``parser_class``."""
+        parser = parser_class(prog=self.name, description=self.description)
         _ = parser.add_argument(
             "--version", action="version", version=f"{self.name} {self.version}"
         )
@@ -137,16 +167,12 @@ class App(FrozenModel):
         return parser
 
     def _dispatch(self, console: Console, values: dict[str, Any]) -> None:
-        """Print the selected command's ``--questions``, or answer its interview and run it."""
+        """Print the selected command's ``--describe``, or answer its interview and run it."""
         command: Command = values[_COMMAND]
         command_line = " ".join(values[_PATH])
         options = {option.dest: values.get(option.dest) for option in command.options}
-        if values.get("questions"):
-            document = command.interview.document(
-                command_line,
-                [option.describe() for option in command.options],
-                command.annotations,
-            )
+        if values.get("describe"):
+            document = command.document(command_line)
             _ = sys.stdout.write(json.dumps(document, indent=2) + "\n")
             return
         interaction = Interaction.resolve(
@@ -161,7 +187,7 @@ class App(FrozenModel):
 
 
 def _add_commands(
-    parser: argparse.ArgumentParser,
+    parser: _ArgumentParser,
     commands: Sequence[Command],
     path: tuple[str, ...],
     *,
@@ -171,12 +197,14 @@ def _add_commands(
     subparsers = parser.add_subparsers(dest=f"_cik_{len(path)}", required=required)
     for command in commands:
         sub = subparsers.add_parser(command.name, help=command.help, description=command.help)
+        sub.examples = command.examples
         command_path = (*path, command.name)
         sub.set_defaults(**{_COMMAND: command, _PATH: command_path})
         _add_options(sub, command.options)
         if command.interactive:
             command.interview.add_arguments(sub)
-            _add_interaction_flags(sub)
+        if command.run is not None:
+            _add_interaction_flags(sub, yes=command.interactive)
         if command.subcommands:
             _add_commands(sub, command.subcommands, command_path, required=command.run is None)
 
@@ -222,24 +250,34 @@ def _reported(convert: Callable[[str], Any]) -> Callable[[str], Any]:
     return converted
 
 
-def _add_interaction_flags(parser: argparse.ArgumentParser) -> None:
-    """Add ``--yes`` and ``--questions``."""
+def _add_interaction_flags(parser: argparse.ArgumentParser, *, yes: bool) -> None:
+    """Add ``--describe``, and ``--yes`` when the command asks anything."""
     group = parser.add_argument_group("interaction")
+    if yes:
+        _ = group.add_argument(
+            "--yes",
+            action="store_true",
+            help=(
+                "Never prompt: every unanswered question takes its default (one "
+                "with no safe default fails, naming its flag) and every consent "
+                "the command asks for is given."
+            ),
+        )
     _ = group.add_argument(
-        "--yes",
+        "--describe",
         action="store_true",
         help=(
-            "Never prompt: every unanswered question takes its default (one "
-            "with no safe default fails, naming its flag) and every consent "
-            "the command asks for is given."
+            "Print everything needed to run the command as JSON and exit: its "
+            "examples, options, questions and consents, so an AI assistant can run it."
         ),
     )
-    _ = group.add_argument(
-        "--questions",
-        action="store_true",
-        help=(
-            "Print the command's questions, consents and options as JSON and "
-            "exit, so an AI assistant can ask them and run the command with "
-            "--yes and the flags."
-        ),
-    )
+
+
+def _walk(
+    commands: Sequence[Command], path: tuple[str, ...]
+) -> Iterator[tuple[tuple[str, ...], Command]]:
+    """Yield every command with the names that select it, depth first."""
+    for command in commands:
+        command_path = (*path, command.name)
+        yield command_path, command
+        yield from _walk(command.subcommands, command_path)

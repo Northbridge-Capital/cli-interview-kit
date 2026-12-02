@@ -1,4 +1,4 @@
-"""Who runs a command: an agent answering from ``--questions``, and a run nobody can answer."""
+"""Who runs a command: an agent answering from ``--describe``, and a run nobody can answer."""
 
 from __future__ import annotations
 
@@ -59,7 +59,7 @@ def _flags(question: dict[str, Any], answer: Any) -> list[str]:
 def test_an_agent_runs_the_document_s_command_with_its_answers_as_flags(
     capsys: pytest.CaptureFixture[str], answers: dict[str, Any]
 ) -> None:
-    assert APP.main(["new", "--questions"]) == 0
+    assert APP.main(["new", "--describe"]) == 0
     document = json.loads(capsys.readouterr().out)
     questions = {question["key"]: question for question in document["questions"]}
     program, *command = document["command"].split()
