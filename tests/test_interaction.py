@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -15,6 +17,7 @@ from cli_interview_kit import (
     DeclarationError,
     Interview,
     Invocation,
+    interaction,
 )
 
 
@@ -65,3 +68,16 @@ def test_an_undeclared_consent_is_a_declaration_error() -> None:
 
     with pytest.raises(DeclarationError, match="Consent 'sneaky' is not declared"):
         app(run=run).main(["--debug", "go"])
+
+
+@pytest.mark.usefixtures("unattended")
+def test_a_pipe_is_not_a_terminal() -> None:
+    assert not interaction._stdin_is_terminal()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="only Windows calls NUL a tty")
+def test_windows_nul_is_not_a_terminal(monkeypatch: pytest.MonkeyPatch) -> None:
+    with Path("NUL").open() as nul:
+        monkeypatch.setattr(sys, "stdin", nul)
+        assert nul.isatty()
+        assert not interaction._stdin_is_terminal()
