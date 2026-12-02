@@ -6,7 +6,9 @@
 from __future__ import annotations
 
 import argparse
+import difflib
 import json
+import re
 import sys
 from collections.abc import Callable, Iterator, Sequence
 from typing import Any, NoReturn
@@ -22,6 +24,9 @@ from cli_interview_kit.interaction import Interaction
 
 _COMMAND = "_cik_command"
 _PATH = "_cik_path"
+_PARSER = "_cik_parser"
+_UNRECOGNIZED = re.compile(r"unrecognized arguments: (.+)")
+_INVALID_CHOICE = re.compile(r"invalid choice: '([^']*)'")
 
 
 class _ArgumentParser(argparse.ArgumentParser):
@@ -43,10 +48,23 @@ class _ArgumentParser(argparse.ArgumentParser):
         print_usage(self)
 
     def error(self, message: str) -> NoReturn:
-        """Print the usage and the message, then exit with status 2."""
+        """Print the usage, the message and how to get it right, then exit with status 2."""
         print_usage(self)
-        Console().error(message)
+        console = Console()
+        console.error(message)
+        for hint in self._hints(message):
+            console.info(hint)
         self.exit(2)
+
+    def _hints(self, message: str) -> list[str]:
+        """Return the closest flag or command to a typo, the examples, and where to read more."""
+        hints: list[str] = []
+        if guess := _closest(message, self._actions):
+            hints.append(f"Did you mean `{guess}`?")
+        hints.extend(f"Example: `{e.shell(self.prog)}` ({e.says})" for e in self.examples[:2])
+        if "--describe" in self._option_string_actions:
+            hints.append(f"Run `{self.prog} --describe` for every option.")
+        return hints
 
 
 class _Unparsable(Exception):
@@ -121,7 +139,10 @@ class App(FrozenModel):
             A usage error (an unknown flag, a bad choice) exits with status 2, as argparse does.
         """
         console = Console()
-        args = self.build_parser().parse_args(argv)
+        args, extra = self.build_parser().parse_known_args(argv)
+        if extra:
+            # Reported by the command's own parser, which knows its flags and examples.
+            vars(args)[_PARSER].error(f"unrecognized arguments: {' '.join(extra)}")
         try:
             self._dispatch(console, vars(args))
         except CliError as error:
@@ -199,7 +220,7 @@ def _add_commands(
         sub = subparsers.add_parser(command.name, help=command.help, description=command.help)
         sub.examples = command.examples
         command_path = (*path, command.name)
-        sub.set_defaults(**{_COMMAND: command, _PATH: command_path})
+        sub.set_defaults(**{_COMMAND: command, _PATH: command_path, _PARSER: sub})
         _add_options(sub, command.options)
         if command.interactive:
             command.interview.add_arguments(sub)
@@ -271,6 +292,25 @@ def _add_interaction_flags(parser: argparse.ArgumentParser, *, yes: bool) -> Non
             "examples, options, questions and consents, so an AI assistant can run it."
         ),
     )
+
+
+def _closest(message: str, actions: Sequence[argparse.Action]) -> str | None:
+    """Return the flag or command name closest to the one a usage error rejects, if any."""
+    if unrecognized := _UNRECOGNIZED.search(message):
+        words = unrecognized.group(1).split()
+        typo = next((w for w in words if w.startswith("-")), words[0]).split("=")[0]
+        names = [flag for action in actions for flag in action.option_strings]
+    elif invalid := _INVALID_CHOICE.search(message):
+        typo = invalid.group(1)
+        names = [
+            name
+            for action in actions
+            if isinstance(action, argparse._SubParsersAction)
+            for name in action.choices
+        ]
+    else:
+        return None
+    return next(iter(difflib.get_close_matches(typo, names, n=1)), None)
 
 
 def _walk(

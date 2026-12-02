@@ -69,6 +69,10 @@ internal and may change in any release.
   when it is built, through a parser whose usage errors raise instead of printing and exiting. So
   an example that drifts from the flags fails every test that builds the app, at no runtime cost
   and without calling the command.
+- **Usage errors teach.** An unknown flag is reported by its command's parser (argparse reports
+  it from the program's, which knows neither the flags nor the examples), followed by the
+  closest flag or command (`difflib`), up to two examples and the command's `--describe`. Python
+  3.14's own `suggest_on_error` is left off, so a suggestion is never printed twice.
 - **Validators are plain functions** of the form `(str) -> str` raising `ValueError`. The same
   function checks a prompt answer (shown under the input) and a flag value (fails the run).
   An `Option`'s `convert` follows the same contract: its `ValueError` message becomes the
