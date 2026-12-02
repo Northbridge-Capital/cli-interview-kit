@@ -7,6 +7,8 @@ version).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-02
+
 ### Added
 
 - `Example` and `Command.examples`: command lines that run a command, shown at the end of its
