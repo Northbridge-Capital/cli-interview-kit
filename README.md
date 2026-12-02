@@ -11,23 +11,25 @@ Build Python command-line tools whose prompts are declared once and answered in 
 - **at the terminal**, as an interview that validates every answer and asks again until it is
   right;
 - **by flags**, because every question has one, so the same command runs in CI and scripts;
-- **by an AI assistant**: `--questions` prints the interview as JSON, the assistant asks the user
-  in its own chat and runs the command with their answers.
+- **by an AI assistant**: `--describe` prints the command as JSON (its examples, options and
+  interview), the assistant asks the user in its own chat and runs the command with their
+  answers.
 
 ## Why
 
 AI agents now write and run much of our code, and they are quick to improvise: a new script for
 every task, each one code nobody reviewed. cli-interview-kit turns a team's standard operations
 into commands declared once, with the questions they ask and the consents they need. A person
-answers them at a terminal, CI by flags, and an agent by reading `--questions` and asking the
+answers them at a terminal, CI by flags, and an agent by reading `--describe` and asking the
 user in its own chat. Either way, the agent runs the reviewed command instead of inventing one.
 
 **Why a CLI, not an MCP server?** A command costs an agent no context until it is needed: the
-agent loads one command's interview when it uses it, not every tool's schema in every
-conversation. And the same command serves people, CI and agents, with no server to run.
+agent loads one command's description when it uses it, not every tool's schema in every
+conversation. Each command shows examples that are checked against its flags, so an agent that
+was never trained on your tool gets the command line right the first time. And the same command serves people, CI and agents, with no server to run.
 
 ```python
-from cli_interview_kit import App, Command, Interview, Question
+from cli_interview_kit import App, Command, Example, Interview, Question
 
 NEW = Command(
     name="new",
@@ -54,6 +56,7 @@ NEW = Command(
         ),
     ),
     run=lambda invocation: print(invocation.answers),
+    examples=(Example(argv=("--yes", "--name", "demo"), says="Create a library project."),),
 )
 
 APP = App(name="projects", description="Create projects.", version="1.0.0", commands=(NEW,))
@@ -74,8 +77,9 @@ $ projects new --yes --name demo                # nobody to ask: flags and defau
 $ projects new --yes                            # an answer with no safe default fails
 ERROR --name is required: it has no safe default, so pass it when the run cannot prompt.
 
-$ projects new --questions                      # what an AI assistant reads
-{ "version": 1, "command": "projects new --yes", "procedure": [...], "questions": [...] }
+$ projects new --describe                       # what an AI assistant reads
+{ "version": 1, "command": "projects new --yes", "help": "Create a project.",
+  "examples": [...], "procedure": [...], "questions": [...] }
 ```
 
 **Status: alpha (`0.x`).** The API may change between minor versions; see the
@@ -94,7 +98,7 @@ Requires Python 3.11 or newer, on Linux, macOS or Windows. It builds on
 
 A complete example using every feature is in
 [`examples/projects.py`](https://github.com/Northbridge-Capital/cli-interview-kit/blob/main/examples/projects.py).
-From a clone, run `just example new` or `just example new --questions`.
+From a clone, run `just example new` or `just example new --describe`.
 
 ## Concepts
 
@@ -154,23 +158,27 @@ given.
 - **Consents** are given by `--yes`. Without it they are asked at a terminal; with nobody to ask,
   a consent with a `safe_default` takes it, and any other fails the run, asking for `--yes`. A
   piped stdin never consents by itself. Asking for a consent the command did not declare raises
-  `DeclarationError`, so `--questions` always lists every consent.
+  `DeclarationError`, so `--describe` always lists every consent.
+- **Examples** are command lines declared on a command, shown at the end of its `--help` and in
+  `--describe`. The app parses every example when it is built, so one that no longer fits the
+  command's flags (an unknown flag, a missing value, a wrong choice) fails at once.
 
 ## AI assistants
 
-`--questions` prints the command's interview as a JSON document: every question with its
-choices, defaults, conditions and current local values, the groups, the consents, the plain
-options, and a `procedure` for the assistant to follow. Any assistant that can run a shell
+`--describe` prints everything needed to run the command as a JSON document: its help and
+examples, every question with its choices, defaults, conditions and current local values, the
+groups, the consents, the plain options, and a `procedure` for the assistant to follow. Every
+command has it, including one that asks nothing. Any assistant that can run a shell
 command can use it, whichever product it is:
 
-1. It runs `projects new --questions`.
+1. It runs `projects new --describe`.
 2. It asks the user the questions in its own chat, skipping those whose conditions do not hold,
    and describes each consent.
 3. It runs `projects new --yes --name demo --template service`. If the command rejects a value,
    it asks that question again.
 
 Point your assistant at the command in your repository's agent instructions, for example: "To
-create a project, run `projects new --questions` and follow its `procedure`." The document has a
+create a project, run `projects new --describe` and follow its `procedure`." The document has a
 `version`, raised when a field changes meaning or is removed.
 
 A command's `annotations` (free-form strings, e.g. `{"myapp.agent": "hand-off"}`) appear in the

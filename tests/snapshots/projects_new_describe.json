@@ -1,6 +1,17 @@
 {
   "version": 1,
   "command": "projects new --yes",
+  "help": "Create a project.",
+  "examples": [
+    {
+      "command": "projects new --yes --name ledger",
+      "says": "Create a library with every default."
+    },
+    {
+      "command": "projects new --yes --name api --template service --environment prod",
+      "says": "Create a service deployed to prod."
+    }
+  ],
   "how_to_answer": {
     "text": "--flag VALUE",
     "select": "--flag CHOICE",
@@ -30,7 +41,8 @@
     "choices_from/items_from/suggestions_from name a dynamic source; choices_now, items_now and suggestions_now list its current values when it is local, otherwise the CLI checks the answer when it runs.",
     "prompted false: a setting the terminal interview never asks.",
     "consents: confirmations the run may need, given by --yes.",
-    "annotations: strings the app attaches to the command; the app defines what they mean."
+    "annotations: strings the app attaches to the command; the app defines what they mean.",
+    "examples: command lines that run the command, each checked against its flags."
   ],
   "questions": [
     {

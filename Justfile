@@ -18,7 +18,7 @@ lint:
 test:
     uv run pytest -n 4 --cov --cov-report=term-missing --cov-fail-under=95
 
-# Run the example app, e.g. `just example new` or `just example new --questions`
+# Run the example app, e.g. `just example new` or `just example new --describe`
 example *args="new":
     uv run python examples/projects.py {{args}}
 

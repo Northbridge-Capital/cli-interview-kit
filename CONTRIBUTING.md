@@ -23,7 +23,7 @@ Windows with Python 3.11 and 3.14, the tests against the **lowest** dependency v
 The tests mirror the source: the tests of `src/cli_interview_kit/interview.py` are in
 `tests/test_interview.py`, and those of a private module keep its underscore
 (`_suggest.py` -> `tests/test__suggest.py`). Checks of the whole repository (docstrings, the
-API reference, the README, the `--questions` snapshot) have their own modules. Shared builders
+API reference, the README, the `--describe` snapshot) have their own modules. Shared builders
 are in `tests/helpers.py`, fixtures in `tests/conftest.py`.
 
 ### Testing prompts
@@ -33,12 +33,12 @@ a prompt_toolkit pipe, and `unattended` makes stdin a pipe. Use them rather than
 `Console`, so a change in questionary or prompt_toolkit is caught. Still try a changed prompt in a
 real terminal (`just example new`): the tests check answers, not how a prompt looks.
 
-### The `--questions` snapshot
+### The `--describe` snapshot
 
-`tests/snapshots/projects_new_questions.json` pins the document assistants read. When a change
+`tests/snapshots/projects_new_describe.json` pins the document assistants read. When a change
 to it is intended, regenerate it with
-`UPDATE_SNAPSHOTS=1 uv run pytest tests/test_questions_document.py`, review the diff, and raise
-`QUESTIONS_FORMAT_VERSION` if a field changed meaning or was removed.
+`UPDATE_SNAPSHOTS=1 uv run pytest tests/test_describe_document.py`, review the diff, and raise
+`DOCUMENT_VERSION` if a field changed meaning or was removed.
 
 ## Where things are
 
@@ -82,7 +82,7 @@ Every change, a feature as much as a refactor, meets these five requirements:
   strong case.
 - **Declarations fail early.** A setting that cannot work is rejected when the declaration is
   built, not when a user runs the command.
-- **Every prompt has a flag,** and every consent is declared, so `--questions` describes the
+- **Every prompt has a flag,** and every consent is declared, so `--describe` describes the
   whole command.
 
 **Testing:** a behaviour change comes with a test that pins it, in the same commit. Test your

@@ -10,9 +10,9 @@ or persistent state of its own. What it does with input:
   placeholders are checked when the declaration is built.
 - **Consents cannot be bypassed by a pipe.** A non-terminal stdin never confirms anything; only
   `--yes` or a person at a terminal does, and every consent a command can ask for is listed by
-  `--questions` before the assistant runs it.
+  `--describe` before the assistant runs it.
 
-The `--questions` document is written by your tool's author and read by an AI assistant. If your
+The `--describe` document is written by your tool's author and read by an AI assistant. If your
 choice or suggestion sources return data from outside (files, APIs), that data reaches the
 assistant too, so do not list secrets in them.
 

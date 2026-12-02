@@ -3,7 +3,7 @@
 Run it from the repository root:
 
     uv run python examples/projects.py new                # the terminal interview
-    uv run python examples/projects.py new --questions    # what an AI assistant reads
+    uv run python examples/projects.py new --describe     # what an AI assistant reads
     uv run python examples/projects.py new --yes --name demo --template service
     uv run python examples/projects.py remove --name demo
 
@@ -21,6 +21,7 @@ from cli_interview_kit import (
     CliError,
     Command,
     Consent,
+    Example,
     Interview,
     Invocation,
     Option,
@@ -175,6 +176,13 @@ NEW = Command(
         groups={"sizing": "memory and instance count of a service"},
     ),
     run=_create,
+    examples=(
+        Example(argv=("--yes", "--name", "ledger"), says="Create a library with every default."),
+        Example(
+            argv=("--yes", "--name", "api", "--template", "service", "--environment", "prod"),
+            says="Create a service deployed to prod.",
+        ),
+    ),
 )
 
 
@@ -198,6 +206,7 @@ REMOVE = Command(
         offline=frozenset({"projects"}),
     ),
     run=_remove,
+    examples=(Example(argv=("--yes", "--name", "search"), says="Delete the search project."),),
 )
 
 

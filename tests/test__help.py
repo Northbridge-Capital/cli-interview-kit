@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from helpers import app, question
 
-from cli_interview_kit import App, Command, Option
+from cli_interview_kit import App, Command, Example, Option
 
 
 def help_of(tool: App, *argv: str, capsys: pytest.CaptureFixture[str]) -> str:
@@ -33,7 +33,7 @@ def test_command_help_groups_flags_by_section(capsys: pytest.CaptureFixture[str]
     assert "main:\n  --name NAME\n    Literal [brackets] stay.\n" in out
     assert "speed:\n  --fast, --no-fast\n    The fast.\n  --color {red,blue}\n" in out
     assert "interaction:\n  --yes\n" in out
-    assert "  --questions\n" in out
+    assert "  --describe\n" in out
 
 
 def test_long_usage_lines_are_summarised(capsys: pytest.CaptureFixture[str]) -> None:
@@ -65,3 +65,17 @@ def test_metavars_override_the_value_name(capsys: pytest.CaptureFixture[str]) ->
 def test_print_usage_renders_the_usage_line(capsys: pytest.CaptureFixture[str]) -> None:
     app(question("name")).build_parser().print_usage()
     assert capsys.readouterr().err == "usage: tool [-h] [--version] [--debug] {go} ...\n"
+
+
+def test_command_help_ends_with_its_examples(capsys: pytest.CaptureFixture[str]) -> None:
+    command = Command(
+        name="go",
+        help="Go.",
+        options=(Option(dest="name", help="h"),),
+        examples=(Example(argv=("--name", "a b"), says="Go to a b."),),
+        run=print,
+    )
+    out = help_of(
+        App(name="tool", description="", version="1", commands=(command,)), "go", capsys=capsys
+    )
+    assert out.endswith("examples:\n  tool go --name 'a b'\n    Go to a b.\n")

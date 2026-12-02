@@ -6,6 +6,7 @@ Each flag is listed on its own line with its help beneath it; all text is printe
 from __future__ import annotations
 
 import argparse
+from collections.abc import Sequence
 
 from rich.console import Console as RichConsole
 from rich.padding import Padding
@@ -37,8 +38,8 @@ def print_usage(parser: argparse.ArgumentParser) -> None:
     RichConsole(stderr=True).print(Text(usage_line(parser)))
 
 
-def print_help(parser: argparse.ArgumentParser) -> None:
-    """Print the full help: usage, description, then every group of flags."""
+def print_help(parser: argparse.ArgumentParser, examples: Sequence[tuple[str, str]]) -> None:
+    """Print the full help: usage, description, every group of flags, then the examples."""
     console = RichConsole()
     console.print(Text(usage_line(parser)))
     if parser.description:
@@ -46,6 +47,7 @@ def print_help(parser: argparse.ArgumentParser) -> None:
         console.print(Text(parser.description))
     for group in parser._action_groups:
         _print_group(console, group)
+    _print_rows(console, "examples", examples)
 
 
 def _print_group(console: RichConsole, group: argparse._ArgumentGroup) -> None:
@@ -61,6 +63,11 @@ def _print_group(console: RichConsole, group: argparse._ArgumentGroup) -> None:
             rows.extend((choice.dest, choice.help or "") for choice in choices)
             continue
         rows.append((_invocation(action), action.help or ""))
+    _print_rows(console, title, rows)
+
+
+def _print_rows(console: RichConsole, title: str, rows: Sequence[tuple[str, str]]) -> None:
+    """Print a titled list: each entry on its own line, its help indented beneath it."""
     if not rows:
         return
     console.print()

@@ -7,6 +7,25 @@ version).
 
 ## [Unreleased]
 
+### Added
+
+- `Example` and `Command.examples`: command lines that run a command, shown at the end of its
+  `--help` and in `--describe`. The app parses every example with the command's parser when it
+  is built and rejects one that does not parse (an unknown flag, a missing value, a wrong
+  choice), so an example cannot drift from the flags.
+- `Command.document(command_line)`: the `--describe` document, now with the command's `help` and
+  `examples`.
+
+### Changed
+
+- **Breaking:** `--questions` is renamed `--describe`, with no alias, and every command that runs
+  has it, not only one that asks questions; `--yes` stays on commands that ask. The document's
+  format is unchanged apart from the new `help` and `examples` fields, so its `version` stays 1.
+  `describe` is a reserved name instead of `questions`.
+- **Breaking:** `Interview.document(...)` is replaced by `Command.document(command_line)`;
+  `Interview.describe()` returns the interview's part of it. `QUESTIONS_FORMAT_VERSION` is
+  renamed `DOCUMENT_VERSION`.
+
 ## [0.3.1] - 2026-12-02
 
 ### Fixed
