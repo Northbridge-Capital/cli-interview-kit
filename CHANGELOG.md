@@ -7,6 +7,12 @@ version).
 
 ## [Unreleased]
 
+### Fixed
+
+- A `ValueError` raised by an `Option`'s `convert` is reported with its message, as a
+  validator's is, instead of argparse's generic "invalid value". Any validator can now be an
+  option's `convert`.
+
 ## [0.3.0] - 2026-12-01
 
 ### Added

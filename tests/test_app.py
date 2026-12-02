@@ -18,6 +18,7 @@ from cli_interview_kit import (
     Option,
     __version__,
 )
+from cli_interview_kit.validators import whole_number
 
 
 def test_ctrl_c_aborts_with_130(terminal: Keys, capsys: pytest.CaptureFixture[str]) -> None:
@@ -154,6 +155,23 @@ def test_options_of_every_kind() -> None:
     }
     with pytest.raises(SystemExit):
         tool.main(["go", "--check", "--diff"])
+
+
+@pytest.mark.usefixtures("unattended")
+def test_a_convert_error_is_a_usage_error_with_its_message(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    command = Command(
+        name="go",
+        help="Go.",
+        options=(Option(dest="size", help="h", convert=whole_number),),
+        run=Recorder(),
+    )
+    tool = App(name="tool", description="", version="1", commands=(command,))
+    with pytest.raises(SystemExit) as exit_info:
+        tool.main(["go", "--size", "lots"])
+    assert exit_info.value.code == 2
+    assert "argument --size: 'lots': Enter a whole number" in capsys.readouterr().err
 
 
 @pytest.mark.usefixtures("unattended")

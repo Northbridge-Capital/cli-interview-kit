@@ -62,6 +62,8 @@ internal and may change in any release.
   per assistant or per repository.
 - **Validators are plain functions** of the form `(str) -> str` raising `ValueError`. The same
   function checks a prompt answer (shown under the input) and a flag value (fails the run).
+  An `Option`'s `convert` follows the same contract: its `ValueError` message becomes the
+  usage error, since argparse would otherwise replace it with a generic one.
 - **Status on stderr, plain text.** Results stay pipeable, and a user's input cannot be read as
   rich markup. Status lines are not hard-wrapped, so a log or an assistant sees one line per
   message.

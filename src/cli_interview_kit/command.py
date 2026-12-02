@@ -62,7 +62,10 @@ class Option(FrozenModel):
     )
     convert: Callable[[str], Any] | None = Field(
         default=None,
-        description="Converts and checks a value; raising ``ValueError`` is a usage error.",
+        description=(
+            "Converts and checks a value; a ``ValueError`` is a usage error that shows its "
+            "message, as a validator's does."
+        ),
     )
     exclusive: str | None = Field(
         default=None, description="Options sharing this name are mutually exclusive."
