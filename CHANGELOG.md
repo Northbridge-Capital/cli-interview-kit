@@ -28,6 +28,8 @@ version).
 - **Breaking:** `--questions` is renamed `--describe`, with no alias, and every command that runs
   has it, not only one that asks questions; `--yes` stays on commands that ask. The document's
   format is unchanged apart from the new `help` and `examples` fields, so its `version` stays 1.
+  A command that asks nothing gets only its help, examples, options and annotations, without
+  the questions, consents and procedure.
   `describe` is a reserved name instead of `questions`.
 - **Breaking:** `Interview.document(...)` is replaced by `Command.document(command_line)`;
   `Interview.describe()` returns the interview's part of it. `QUESTIONS_FORMAT_VERSION` is

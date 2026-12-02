@@ -168,10 +168,10 @@ given.
 
 ## AI assistants
 
-`--describe` prints everything needed to run the command as a JSON document: its help and
-examples, every question with its choices, defaults, conditions and current local values, the
-groups, the consents, the plain options, and a `procedure` for the assistant to follow. Every
-command has it, including one that asks nothing. Any assistant that can run a shell
+`--describe` prints everything needed to run the command as a JSON document: its help,
+examples and plain options and, for a command that asks, every question with its choices,
+defaults, conditions and current local values, the groups, the consents, and a `procedure` for
+the assistant to follow. Every command has it; one that asks nothing gets a few lines. Any assistant that can run a shell
 command can use it, whichever product it is:
 
 1. It runs `projects new --describe`.

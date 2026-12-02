@@ -93,7 +93,9 @@ def test_every_kind_says_how_to_answer_it() -> None:
     assert list(HOW_TO_ANSWER) == list(get_args(QuestionKind))
 
 
-def test_a_command_without_questions_is_described_too(capsys: pytest.CaptureFixture[str]) -> None:
+def test_a_command_without_questions_is_described_in_a_few_lines(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     command = Command(
         name="list",
         help="List the projects.",
@@ -103,13 +105,22 @@ def test_a_command_without_questions_is_described_too(capsys: pytest.CaptureFixt
     )
     app = App(name="tool", description="d", version="1", commands=(command,))
     assert app.main(["list", "--describe"]) == 0
+    assert json.loads(capsys.readouterr().out) == {
+        "version": 1,
+        "command": "tool list",
+        "help": "List the projects.",
+        "examples": [
+            {"command": "tool list --owner 'data team'", "says": "List the data team's projects."}
+        ],
+        "options": [{"flag": "--owner", "kind": "value", "help": "Only this team's."}],
+        "annotations": {},
+    }
+
+
+def test_a_command_that_asks_carries_the_procedure_and_its_questions(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert APP.main(["new", "--describe"]) == 0
     document = json.loads(capsys.readouterr().out)
-    assert document["command"] == "tool list"
-    assert document["help"] == "List the projects."
-    assert document["examples"] == [
-        {"command": "tool list --owner 'data team'", "says": "List the data team's projects."}
-    ]
-    assert document["questions"] == []
-    assert document["options"] == [
-        {"flag": "--owner", "kind": "value", "help": "Only this team's."}
-    ]
+    assert document["command"] == "projects new --yes"
+    assert {"how_to_answer", "procedure", "rules", "questions", "consents"} <= document.keys()
