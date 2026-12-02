@@ -8,7 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any, NoReturn
 
 from pydantic import Field, model_validator
@@ -196,7 +196,7 @@ def _add_options(parser: argparse.ArgumentParser, options: Sequence[Option]) -> 
         if option.choices:
             kwargs["choices"] = list(option.choices)
         if option.convert is not None:
-            kwargs["type"] = option.convert
+            kwargs["type"] = _reported(option.convert)
         if option.kind == "positional":
             if option.nargs:
                 kwargs["nargs"] = option.nargs
@@ -207,6 +207,19 @@ def _add_options(parser: argparse.ArgumentParser, options: Sequence[Option]) -> 
         elif option.kind == "append":
             kwargs["action"] = "append"
         _ = target.add_argument(option.flag, dest=option.dest, **kwargs)
+
+
+def _reported(convert: Callable[[str], Any]) -> Callable[[str], Any]:
+    """Wrap ``convert`` so argparse shows its ``ValueError`` message instead of dropping it."""
+
+    def converted(value: str) -> Any:
+        """Convert ``value``, reporting a ``ValueError`` as the usage error it is."""
+        try:
+            return convert(value)
+        except ValueError as error:
+            raise argparse.ArgumentTypeError(f"'{value}': {error}") from error
+
+    return converted
 
 
 def _add_interaction_flags(parser: argparse.ArgumentParser) -> None:
