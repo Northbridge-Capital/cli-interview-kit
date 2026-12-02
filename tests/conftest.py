@@ -10,6 +10,8 @@ from prompt_toolkit.application import create_app_session
 from prompt_toolkit.input import create_pipe_input
 from prompt_toolkit.output import DummyOutput
 
+from cli_interview_kit import interaction
+
 ENTER = "\r"
 DOWN = "\x1b[B"
 UP = "\x1b[A"
@@ -19,12 +21,9 @@ CTRL_C = "\x03"
 BACKSPACE = "\x7f"
 
 
-class _Stdin:
-    def __init__(self, tty: bool) -> None:
-        self._tty = tty
-
+class _Pipe:
     def isatty(self) -> bool:
-        return self._tty
+        return False
 
 
 Keys = Callable[..., None]
@@ -33,7 +32,8 @@ Keys = Callable[..., None]
 @pytest.fixture
 def terminal(monkeypatch: pytest.MonkeyPatch) -> Iterator[Keys]:
     """Yield ``keys(*chunks)``, which types into the next prompts."""
-    monkeypatch.setattr(sys, "stdin", _Stdin(tty=True))
+    # A console of its own: Windows would ask the real one, which a test run may not have.
+    monkeypatch.setattr(interaction, "_stdin_is_terminal", lambda: True)
     with create_pipe_input() as pipe, create_app_session(input=pipe, output=DummyOutput()):
 
         def keys(*chunks: str) -> None:
@@ -45,4 +45,4 @@ def terminal(monkeypatch: pytest.MonkeyPatch) -> Iterator[Keys]:
 @pytest.fixture
 def unattended(monkeypatch: pytest.MonkeyPatch) -> None:
     """Make stdin a pipe: nobody can be asked."""
-    monkeypatch.setattr(sys, "stdin", _Stdin(tty=False))
+    monkeypatch.setattr(sys, "stdin", _Pipe())
