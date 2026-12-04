@@ -145,6 +145,8 @@ A question can also have:
 Mistakes in a declaration, such as a `select` without choices or a reference to an undeclared
 source, raise pydantic's `ValidationError` when the module is imported, not when a user runs the
 command.
+Every declaration is frozen. `replaced(**changes)` derives a variant, such as a shared question
+with its own prompt, and validates it the same way: `WORKSPACE.replaced(prompt="Workspace to sync")`.
 
 ## Who answers
 

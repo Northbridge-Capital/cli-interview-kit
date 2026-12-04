@@ -7,6 +7,12 @@ version).
 
 ## [Unreleased]
 
+### Added
+
+- `replaced(**changes)` on every model (`Question`, `Option`, `Command`, `Consent`, `Example`
+  and the rest): a copy with some fields changed, validated like a new instance, so a derived
+  declaration cannot skip the checks `model_copy(update=...)` would skip.
+
 ## [0.4.0] - 2026-12-02
 
 ### Added
