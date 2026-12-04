@@ -68,8 +68,8 @@ Every change, a feature as much as a refactor, meets these five requirements:
 - **Simple, but production-like:** no async or threads without a measured need. Validate what
   external systems return, fail loudly, and never let a partial result pass as complete.
 - **Pydantic for data, never dataclasses:** value objects subclass `FrozenModel` (frozen,
-  unknown fields rejected); a changed copy is validated (`model_validate`), never
-  `model_copy(update=...)`. Mutable state (the suggestion prompt's) is a plain `BaseModel`.
+  unknown fields rejected); a changed copy comes from `replaced(...)`, which validates it,
+  never `model_copy(update=...)`. Mutable state (the suggestion prompt's) is a plain `BaseModel`.
   Plain classes hold behaviour only.
 - **Precise types:** `mypy --strict` on everything. `Any` only for genuinely dynamic values,
   `object` for values passed through, `Literal` aliases declared once, and `cast` as a last
