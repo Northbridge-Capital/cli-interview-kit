@@ -85,6 +85,16 @@ $ projects new --describe                       # what an AI assistant reads
 **Status: alpha (`0.x`).** The API may change between minor versions; see the
 [changelog](https://github.com/Northbridge-Capital/cli-interview-kit/blob/main/CHANGELOG.md).
 
+## For agents
+
+- **Provides:** the `cli_interview_kit` library for declaring a Python CLI as data: `App`,
+  `Command`, `Interview`, `Question`, `Consent`, `Option` and `Example`, with `--describe` on
+  every command. graftkit builds its CLI on it.
+- **Concepts:** command, interview, question, consent, option, example, the `--describe`
+  document, choice sources, who answers (person, flags, assistant).
+- **Entry points:** `src/cli_interview_kit/__init__.py` (the public API), `docs/design.md` (how
+  it works), `examples/projects.py` (a full example CLI).
+
 ## Install
 
 ```bash
