@@ -7,6 +7,8 @@ version).
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-04
+
 ### Added
 
 - `replaced(**changes)` on every model (`Question`, `Option`, `Command`, `Consent`, `Example`
