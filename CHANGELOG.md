@@ -7,6 +7,8 @@ version).
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-07
+
 ### Fixed
 
 - `--describe` works on a command with a required argument: it now acts as soon as it is read,
