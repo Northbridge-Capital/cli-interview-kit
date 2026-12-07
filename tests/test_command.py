@@ -75,9 +75,9 @@ def test_reserved_names_are_exactly_the_flags_the_kit_adds() -> None:
     )
     app = App(name="tool", description="A tool.", version="1", commands=(interactive,))
     parsed = vars(app.build_parser().parse_args(["go", "--name", "x"]))
-    # argparse never stores --help; everything private to the kit starts with an underscore.
+    # argparse stores neither --help nor --describe; the kit's private names start with `_`.
     stored = {name for name in parsed if not name.startswith("_") and name != "name"}
-    assert stored | {"help"} == RESERVED_NAMES
+    assert stored | {"help", "describe"} == RESERVED_NAMES
 
 
 def test_an_example_is_shown_as_a_quoted_shell_line() -> None:

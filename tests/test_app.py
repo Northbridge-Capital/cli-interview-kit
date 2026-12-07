@@ -247,11 +247,25 @@ def test_every_command_that_runs_can_describe_itself_but_only_one_that_asks_take
     plain = Command(name="plain", help="Plain.", run=Recorder())
     group = Command(name="group", help="Group.", subcommands=(plain,))
     tool = App(name="tool", description="", version="1", commands=(group,))
-    assert vars(tool.build_parser().parse_args(["group", "plain", "--describe"]))["describe"]
+    assert tool.main(["group", "plain", "--describe"]) == 0
     with pytest.raises(SystemExit):
         tool.build_parser().parse_args(["group", "plain", "--yes"])
     with pytest.raises(SystemExit):
         tool.build_parser().parse_args(["group", "--describe"])
+
+
+def test_describe_needs_no_required_argument(capsys: pytest.CaptureFixture[str]) -> None:
+    add = Command(
+        name="add",
+        help="Add a source.",
+        options=(Option(dest="source", kind="positional", help="The source."),),
+        run=Recorder(),
+    )
+    tool = App(name="tool", description="", version="1", commands=(add,))
+    assert tool.main(["add", "--describe"]) == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    assert json.loads(captured.out)["command"] == "tool add"
 
 
 def _usage_error(tool: App, argv: list[str], capsys: pytest.CaptureFixture[str]) -> list[str]:

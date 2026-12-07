@@ -23,10 +23,43 @@ from cli_interview_kit.errors import CliError
 from cli_interview_kit.interaction import Interaction
 
 _COMMAND = "_cik_command"
-_PATH = "_cik_path"
 _PARSER = "_cik_parser"
 _UNRECOGNIZED = re.compile(r"unrecognized arguments: (.+)")
 _INVALID_COMMAND = re.compile(r"invalid command '([^']*)'")
+
+
+class _Described(Exception):
+    """Carry a command's ``--describe`` document out of argparse, before it checks the rest."""
+
+    def __init__(self, document: dict[str, Any]) -> None:
+        super().__init__(document)
+        self.document = document
+
+
+class _DescribeAction(argparse.Action):
+    """Raise the command's ``--describe`` document as argparse reads it, as ``--help`` exits."""
+
+    def __init__(
+        self,
+        option_strings: list[str],
+        dest: str,
+        *,
+        command: Command,
+        command_line: str,
+        help: str,
+    ) -> None:
+        super().__init__(option_strings, dest, nargs=0, default=argparse.SUPPRESS, help=help)
+        self.command = command
+        self.command_line = command_line
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> NoReturn:
+        raise _Described(self.command.document(self.command_line))
 
 
 class _ArgumentParser(argparse.ArgumentParser):
@@ -146,7 +179,11 @@ class App(FrozenModel):
             A usage error (an unknown flag, a bad choice) exits with status 2, as argparse does.
         """
         console = Console()
-        args, extra = self.build_parser().parse_known_args(argv)
+        try:
+            args, extra = self.build_parser().parse_known_args(argv)
+        except _Described as described:
+            _ = sys.stdout.write(json.dumps(described.document, indent=2) + "\n")
+            return 0
         if extra:
             # Reported by the command's own parser, which knows its flags and examples.
             vars(args)[_PARSER].error(f"unrecognized arguments: {' '.join(extra)}")
@@ -195,14 +232,9 @@ class App(FrozenModel):
         return parser
 
     def _dispatch(self, console: Console, values: dict[str, Any]) -> None:
-        """Print the selected command's ``--describe``, or answer its interview and run it."""
+        """Answer the selected command's interview and run it."""
         command: Command = values[_COMMAND]
-        command_line = " ".join(values[_PATH])
         options = {option.dest: values.get(option.dest) for option in command.options}
-        if values.get("describe"):
-            document = command.document(command_line)
-            _ = sys.stdout.write(json.dumps(document, indent=2) + "\n")
-            return
         interaction = Interaction.resolve(
             bool(values.get("yes")), declared=command.interview.consent_keys
         )
@@ -229,12 +261,12 @@ def _add_commands(
         sub = subparsers.add_parser(command.name, help=command.help, description=command.help)
         sub.examples = command.examples
         command_path = (*path, command.name)
-        sub.set_defaults(**{_COMMAND: command, _PATH: command_path, _PARSER: sub})
+        sub.set_defaults(**{_COMMAND: command, _PARSER: sub})
         _add_options(sub, command.options)
         if command.interactive:
             command.interview.add_arguments(sub)
         if command.run is not None:
-            _add_interaction_flags(sub, yes=command.interactive)
+            _add_interaction_flags(sub, command, " ".join(command_path))
         if command.subcommands:
             _add_commands(sub, command.subcommands, command_path, required=command.run is None)
 
@@ -280,10 +312,12 @@ def _reported(convert: Callable[[str], Any]) -> Callable[[str], Any]:
     return converted
 
 
-def _add_interaction_flags(parser: argparse.ArgumentParser, *, yes: bool) -> None:
+def _add_interaction_flags(
+    parser: argparse.ArgumentParser, command: Command, command_line: str
+) -> None:
     """Add ``--describe``, and ``--yes`` when the command asks anything."""
     group = parser.add_argument_group("interaction")
-    if yes:
+    if command.interactive:
         _ = group.add_argument(
             "--yes",
             action="store_true",
@@ -295,7 +329,9 @@ def _add_interaction_flags(parser: argparse.ArgumentParser, *, yes: bool) -> Non
         )
     _ = group.add_argument(
         "--describe",
-        action="store_true",
+        action=_DescribeAction,
+        command=command,
+        command_line=command_line,
         help=(
             "Print everything needed to run the command as JSON and exit: its "
             "examples, options, questions and consents, so an AI assistant can run it."
