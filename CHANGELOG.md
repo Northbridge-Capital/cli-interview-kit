@@ -7,6 +7,11 @@ version).
 
 ## [Unreleased]
 
+### Fixed
+
+- `--describe` works on a command with a required argument: it now acts as soon as it is read,
+  as `--help` does, instead of failing with "the following arguments are required".
+
 ## [0.4.1] - 2026-12-04
 
 ### Added
